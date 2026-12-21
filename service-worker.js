@@ -8,7 +8,7 @@
    VERSIONING
    (Change version to trigger update)
 =============================== */
-const SW_VERSION = "v1.0.2";
+const SW_VERSION = "v2.0.0";
 const CACHE_NAME = `sitemap-generator-${SW_VERSION}`;
 
 /* ===============================
@@ -17,11 +17,11 @@ const CACHE_NAME = `sitemap-generator-${SW_VERSION}`;
 =============================== */
 const APP_SHELL = [
   "./",
-  "/SitemapGeneratorXml/index.htm",
-  "/SitemapGeneratorXml/index.js",
-  "/SitemapGeneratorXml/manifest.json",
-  "/SitemapGeneratorXml/seo.js",
-  "/SitemapGeneratorXml/pwa.js",
+  "./index.htm",
+  "./sg-cloud-sync.js",
+  "./manifest.json",
+  "./seoLoader.js",
+  "./pwa.js",
   "/SitemapGeneratorXml/README.md",
   "/SitemapGeneratorXml/LICENSE",
   "/SitemapGeneratorXml/Assets/icon-192.png",

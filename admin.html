@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Admin Monitoring — Sitemap Governance</title>
+<link rel="icon" href="https://akshat-881236.github.io/SitemapGeneratorXml/Assets/icon-192.png" type="image/png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+<style>
+:root {
+  --bg: #060d1f;
+  --panel: #0d172e;
+  --card: #111c36;
+  --text: #e2e8f0;
+  --text-strong: #f8fafc;
+  --muted: #94a3b8;
+  --border: #283858;
+  --accent: #3b82f6;
+  --success: #34d399;
+  --danger: #f87171;
+  --warn: #fbbf24;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px; }
+.header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 18px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; margin-bottom: 16px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+  display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px;
+}
+.btn {
+  background: #172544; color: #f1f5f9; border: 1px solid var(--border);
+  padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  font-weight: 600; display: inline-flex; align-items: center; gap: 7px; font-family: inherit;
+}
+.btn:hover { background: #21345e; border-color: var(--accent); }
+.btn.primary { background: linear-gradient(135deg, #2563eb, #0284c7); border-color: transparent; color: #fff; }
+.btn.danger { background: rgba(248,113,113,0.16); color: var(--danger); border-color: var(--danger); }
+.card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px; margin-bottom: 16px;
+}
+.grid { display: grid; gap: 14px; }
+.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.stat-label { font-size: 12px; color: var(--muted); }
+.stat-val { font-size: 26px; font-weight: 800; color: var(--text-strong); margin-top: 4px; }
+.input {
+  width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: #0a1224; color: #f1f5f9; font-family: inherit; font-size: 13.5px;
+}
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.badge {
+  padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; display: inline-block;
+}
+.badge.ok { background: rgba(52,211,153,0.16); color: var(--success); }
+.badge.warn { background: rgba(251,191,36,0.16); color: var(--warn); }
+.badge.err { background: rgba(248,113,113,0.16); color: var(--danger); }
+.hidden { display: none !important; }
+@media (max-width: 900px) { .cols-4 { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <div class="brand">
+      <div class="logo"><i class="bi bi-shield-check"></i></div>
+      <div>
+        <div style="font-size:17px;font-weight:700;color:var(--text-strong)">Sitemap Governance — Admin Monitoring</div>
+        <div style="font-size:12.5px;color:var(--muted)">Standalone Monitoring Console (ANH Dashboard + DPGNotes Telemetry)</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span id="adminBadge" class="badge warn">Not Authenticated</span>
+      <button id="refreshBtn" class="btn hidden"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <button id="exportTelemetryBtn" class="btn hidden"><i class="bi bi-download"></i> Export JSON</button>
+      <button id="adminLogoutBtn" class="btn danger hidden"><i class="bi bi-box-arrow-right"></i> Sign Out</button>
+    </div>
+  </header>
+
+  <!-- Admin Auth Gate -->
+  <section id="authGate" class="card" style="max-width:480px;margin:48px auto">
+    <h2 style="margin:0 0 8px 0;color:var(--text-strong);font-size:18px">Administrator Verification</h2>
+    <p style="margin:0 0 16px 0;font-size:13px;color:var(--muted)">
+      Sign in with your authorized ANH Dashboard Admin account (<code>its.akshatnetworkhub23@gmail.com</code>) to monitor SitemapGeneratorXml user profiles and ecosystem syncs.
+    </p>
+    <button id="btnAdminGoogle" class="btn primary" style="width:100%;margin-bottom:12px">
+      <i class="bi bi-google"></i> Sign In with ANH Admin Google SSO
+    </button>
+    <form id="adminEmailForm" style="display:grid;gap:10px">
+      <input id="adminEmail" type="email" class="input" placeholder="Admin Email" required />
+      <input id="adminPass" type="password" class="input" placeholder="Admin Password" required />
+      <button type="submit" class="btn" style="width:100%">Sign In with Email</button>
+    </form>
+    <div id="authError" style="color:var(--danger);font-size:13px;margin-top:10px;display:none"></div>
+  </section>
+
+  <!-- Monitoring Console -->
+  <main id="monitorConsole" class="hidden">
+    <div class="grid cols-4" style="margin-bottom:16px">
+      <div class="stat">
+        <div class="stat-label">Registered SGXML Users</div>
+        <div class="stat-val" id="statUsers">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">ANH 2FA Verified</div>
+        <div class="stat-val" id="statAnh2fa">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">DPGNotes Live Linked</div>
+        <div class="stat-val" id="statDpgLinked">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Total Cloud URLs</div>
+        <div class="stat-val" id="statTotalUrls">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px">
+        <strong style="font-size:15px;color:var(--text-strong)">ANH Dashboard — SitemapGeneratorXml User Profiles</strong>
+        <input id="searchUsers" class="input" style="max-width:280px" placeholder="Filter by Unique ID, name, email..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SG Unique ID</th>
+              <th>User</th>
+              <th>Contact / WhatsApp</th>
+              <th>ANH 2FA</th>
+              <th>DPGNotes Sync</th>
+              <th>Folders / URLs</th>
+              <th>Last Synced</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr><td colspan="7" style="color:var(--muted)">Loading telemetry...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:15px;color:var(--text-strong)">DPGNotes Live Academic Resource Pool</strong>
+      <div id="dpgPoolStats" style="margin-top:10px;font-size:13px;color:var(--muted)">Checking DPGNotes Firestore...</div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+import { getAuth, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+import { getFirestore, collection, collectionGroup, getDocs } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+
+const ADMIN_EMAIL = "its.akshatnetworkhub23@gmail.com";
+
+const anhApp = getApps().find(a => a.name === "anh_admin") || initializeApp({
+  apiKey: "AIzaSyAdlZ6GuhAcHSTZHVZJjoPx1V1zKg5tV3I",
+  authDomain: "anh-dashboard-881238.firebaseapp.com",
+  projectId: "anh-dashboard-881238",
+  storageBucket: "anh-dashboard-881238.firebasestorage.app",
+  messagingSenderId: "384383636180",
+  appId: "1:384383636180:web:326d7dcb3d4fafd3b5e141"
+}, "anh_admin");
+
+const dpgApp = getApps().find(a => a.name === "dpg_admin") || initializeApp({
+  apiKey: "AIzaSyClhxuoGf7ELHD0srUBUPyQM6_CvYNafIE",
+  authDomain: "dpgnotes.firebaseapp.com",
+  projectId: "dpgnotes",
+  storageBucket: "dpgnotes.firebasestorage.app",
+  messagingSenderId: "910494426039",
+  appId: "1:910494426039:web:adeae5315caaf846c43e32"
+}, "dpg_admin");
+
+const anhAuth = getAuth(anhApp);
+const anhDb = getFirestore(anhApp);
+const dpgDb = getFirestore(dpgApp);
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
+
+let allRows = [];
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById("authError");
+  el.textContent = msg;
+  el.style.display = "block";
+}
+
+async function loadTelemetry() {
+  const tbody = document.getElementById("usersTableBody");
+  tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Fetching ANH Firestore users...</td></tr>';
+  try {
+    const snap = await getDocs(collection(anhDb, "users"));
+    const rows = [];
+    let anh2faCount = 0;
+    let dpgCount = 0;
+    let totalUrls = 0;
+
+    snap.forEach(d => {
+      const data = d.data();
+      const sg = data.sitemap_generator_profile || data.linked_accounts?.sitemap_generator;
+      if (!sg) return;
+      const dbData = data.sitemap_generator_db || {};
+      const folders = Array.isArray(dbData.folders) ? dbData.folders : [];
+      const urlCount = folders.reduce((acc, f) => acc + (Array.isArray(f.urls) ? f.urls.length : 0), 0);
+
+      const isAnh2fa = !!(sg.anh2faVerified || sg.anh_2fa_enabled || sg.anh2faEnabled);
+      const isDpg = !!(sg.dpgnotesConnected || sg.dpgnotes_connected || data.linked_accounts?.dpgnotes);
+      if (isAnh2fa) anh2faCount++;
+      if (isDpg) dpgCount++;
+      totalUrls += urlCount;
+
+      rows.push({
+        uid: d.id,
+        sgId: sg.uniqueId || sg.sg_unique_id || "-",
+        name: sg.username || data.name || "-",
+        email: sg.email || data.email || "-",
+        contact: sg.contactNumber || sg.contact_number || data.contact_number || "-",
+        whatsapp: sg.whatsappNumber || sg.whatsapp_number || data.whatsapp || "-",
+        anh2fa: isAnh2fa,
+        dpgConnected: isDpg,
+        foldersCount: folders.length,
+        urlsCount: urlCount,
+        syncedAt: data.sitemap_generator_synced_at || sg.updatedAt || data.updated_at || "-"
+      });
+    });
+
+    allRows = rows;
+    document.getElementById("statUsers").textContent = rows.length;
+    document.getElementById("statAnh2fa").textContent = anh2faCount;
+    document.getElementById("statDpgLinked").textContent = dpgCount;
+    document.getElementById("statTotalUrls").textContent = totalUrls;
+    renderTable(rows);
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger)">Failed to load ANH Firestore: ${esc(err.message)}</td></tr>`;
+  }
+
+  // DPGNotes Academic Resource Counts
+  try {
+    const [docsSnap, qzSnap, solSnap] = await Promise.all([
+      getDocs(collection(dpgDb, "documents")),
+      getDocs(collection(dpgDb, "quizDirectory")),
+      getDocs(collectionGroup(dpgDb, "solutions"))
+    ]);
+    document.getElementById("dpgPoolStats").innerHTML = `
+      PDF Resources: <strong>${docsSnap.size}</strong> &nbsp;•&nbsp;
+      Quizzes: <strong>${qzSnap.size}</strong> &nbsp;•&nbsp;
+      Assignment / Practical Solutions: <strong>${solSnap.size}</strong>
+    `;
+  } catch (err) {
+    document.getElementById("dpgPoolStats").textContent = "DPGNotes telemetry error: " + err.message;
+  }
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById("usersTableBody");
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">No SitemapGeneratorXml user profiles found yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><code>${esc(r.sgId)}</code></td>
+      <td><strong style="color:var(--text-strong)">${esc(r.name)}</strong><div style="font-size:12px;color:var(--muted)">${esc(r.email)}</div></td>
+      <td>${esc(r.contact)}<div style="font-size:12px;color:var(--muted)">WA: ${esc(r.whatsapp)}</div></td>
+      <td><span class="badge ${r.anh2fa ? "ok" : "warn"}">${r.anh2fa ? "Verified" : "Pending"}</span></td>
+      <td><span class="badge ${r.dpgConnected ? "ok" : "warn"}">${r.dpgConnected ? "Connected" : "Not Linked"}</span></td>
+      <td>${r.foldersCount} folders / ${r.urlsCount} URLs</td>
+      <td style="font-size:12px;color:var(--muted)">${esc(String(r.syncedAt).slice(0, 19).replace("T", " "))}</td>
+    </tr>
+  `).join("");
+}
+
+document.getElementById("searchUsers").addEventListener("input", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) return renderTable(allRows);
+  renderTable(allRows.filter(r => [r.sgId, r.name, r.email, r.contact].join(" ").toLowerCase().includes(q)));
+});
+
+document.getElementById("btnAdminGoogle").addEventListener("click", async () => {
+  try { await signInWithPopup(anhAuth, provider); } catch (err) { showAuthError(err.message); }
+});
+document.getElementById("adminEmailForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await signInWithEmailAndPassword(anhAuth, document.getElementById("adminEmail").value.trim(), document.getElementById("adminPass").value);
+  } catch (err) { showAuthError(err.message); }
+});
+document.getElementById("adminLogoutBtn").addEventListener("click", () => signOut(anhAuth));
+document.getElementById("refreshBtn").addEventListener("click", loadTelemetry);
+document.getElementById("exportTelemetryBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(allRows, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `sg_admin_monitoring_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+onAuthStateChanged(anhAuth, async (user) => {
+  const gate = document.getElementById("authGate");
+  const consoleEl = document.getElementById("monitorConsole");
+  const badge = document.getElementById("adminBadge");
+  const btns = ["refreshBtn", "exportTelemetryBtn", "adminLogoutBtn"];
+
+  if (!user) {
+    gate.classList.remove("hidden");
+    consoleEl.classList.add("hidden");
+    badge.className = "badge warn";
+    badge.textContent = "Not Authenticated";
+    btns.forEach(id => document.getElementById(id).classList.add("hidden"));
+    return;
+  }
+
+  if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    showAuthError(`Access denied for ${user.email}. Only ${ADMIN_EMAIL} is authorized.`);
+    await signOut(anhAuth);
+    return;
+  }
+
+  gate.classList.add("hidden");
+  consoleEl.classList.remove("hidden");
+  badge.className = "badge ok";
+  badge.textContent = "Admin: " + user.email;
+  btns.forEach(id => document.getElementById(id).classList.remove("hidden"));
+  loadTelemetry();
+});
+</script>
+</body>
+</html>
