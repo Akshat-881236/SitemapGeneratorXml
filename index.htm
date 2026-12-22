@@ -810,7 +810,8 @@ textarea { min-height: 84px; resize: vertical; }
       return new Promise((resolve) => {
         const backdrop = document.getElementById('sgDialogModal');
         const titleEl = document.getElementById('sgDialogTitle');
-   
+        const bodyEl = document.getElementById('sgDialogBody');
+        const inputWrap = document.getElementById('sgDialogInputWrap');
         const inputEl = document.getElementById('sgDialogInput');
         const okBtn = document.getElementById('sgDialogOk');
         const cancelBtn = document.getElementById('sgDialogCancel');

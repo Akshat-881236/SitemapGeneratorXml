@@ -1462,6 +1462,24 @@ onAuthStateChanged(anhAuth, async (user) => {
   }
 });
 
+onAuthStateChanged(dpgAuth, async (dpgUser) => {
+  if (dpgUser && !anhAuth.currentUser) {
+    const cleanEmail = (dpgUser.email || "").toLowerCase();
+    const matchedAnhUid = cleanEmail ? await resolveAnhUidByEmail(cleanEmail) : null;
+    await hydrateFromAnhUser({
+      uid: matchedAnhUid || `dpg_${dpgUser.uid}`,
+      email: cleanEmail,
+      displayName: dpgUser.displayName || cleanEmail.split("@")[0],
+      isLocalFallback: !matchedAnhUid
+    }, dpgUser.uid);
+    if (cloudState.anhProfile?.sitemap_generator_blocklist) {
+      saveLocalJson("sg_blocklist_v1", cloudState.anhProfile.sitemap_generator_blocklist);
+      await idbSet("sg_blocklist_v1", cloudState.anhProfile.sitemap_generator_blocklist);
+    }
+    await syncPendingPlanToCloud().catch(() => {});
+  }
+});
+
 restoreFromIdbOrCloud();
 
 window.SG_CLOUD = {
