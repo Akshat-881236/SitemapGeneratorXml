@@ -601,6 +601,7 @@ textarea { min-height: 84px; resize: vertical; }
         <div class="tab" data-route="sitemap" role="tab"><i class="bi bi-file-earmark-code icon"></i> Sitemap Generator</div>
         <div class="tab" data-route="meta" role="tab"><i class="bi bi-tags icon"></i> SEO &amp; Meta Manager</div>
         <div class="tab" data-route="authenticator" role="tab"><i class="bi bi-shield-check icon"></i> Authenticator App</div>
+        <div class="tab" data-route="plans" role="tab" id="upgradePlansTab" style="display:none"><i class="bi bi-gem icon"></i> Upgrade Plans</div>
         <div class="tab" data-route="dev" role="tab"><i class="bi bi-tools icon"></i> Developer Tools</div>
         <div class="tab" data-route="quick-actions" role="tab"><i class="bi bi-lightning-charge icon"></i> Quick Action</div>
       </div>
@@ -974,6 +975,7 @@ textarea { min-height: 84px; resize: vertical; }
       currentDB.folders.push(f);
       autosave();
       renderAll();
+      window.SG_CLOUD?.logActivity?.('folder_created', 'Workspace', { name: f.name });
       showToast('Folder created','success');
       return f;
     }
@@ -1111,7 +1113,7 @@ textarea { min-height: 84px; resize: vertical; }
       platformBadge: document.getElementById('platformBadge')
     };
 
-    const ROUTES = ['dashboard','folders','urls','sitemap','meta','authenticator','dev','quick-actions'];
+    const ROUTES = ['dashboard','folders','urls','sitemap','meta','authenticator','plans','dev','quick-actions'];
     let currentRoute = 'dashboard';
 
     function closeMobileSidebar(){
@@ -1150,11 +1152,14 @@ textarea { min-height: 84px; resize: vertical; }
     function renderCloudHeader(){
       const st = window.SG_CLOUD ? window.SG_CLOUD.getState() : null;
       const accLabel = document.getElementById('accountBtnLabel');
+      const plansTab = document.getElementById('upgradePlansTab');
       if(!st || !st.anhUser){
         accLabel.textContent = 'Accounts';
+        if(plansTab) plansTab.style.display = 'none';
       } else {
         const name = st.sgProfile?.username || st.anhUser.displayName || st.anhUser.email;
         accLabel.textContent = name;
+        if(plansTab) plansTab.style.display = 'flex';
       }
     }
 
@@ -1257,6 +1262,7 @@ textarea { min-height: 84px; resize: vertical; }
         case 'sitemap': renderSitemap(); break;
         case 'meta': renderMetaManager(); break;
         case 'authenticator': renderAuthenticatorApp(); break;
+        case 'plans': renderUpgradePlans(); break;
         case 'dev': renderDevTools(); break;
         case 'quick-actions':
           dom.view.innerHTML = buildQuickActionsHTML('mob');
@@ -1264,6 +1270,133 @@ textarea { min-height: 84px; resize: vertical; }
           break;
         default: renderDashboard();
       }
+    }
+
+    /* -------------------------
+       Upgrade Plans & Pro Crawl Reports
+       ------------------------- */
+    async function renderUpgradePlans(){
+      dom.view.innerHTML = '<div class="section-title"><strong>Upgrade Plans &amp; Rate Limits</strong><span class="small">Loading plan &amp; DPGCoins status...</span></div>';
+      const { plan, usage, dpgCoins } = await window.SG_CLOUD.getPlanAndUsage();
+      const plans = window.SG_CLOUD.SG_PLANS;
+      const tierRank = { free: 0, go: 1, pro: 2 };
+      const curRank = tierRank[plan.id] || 0;
+      const versions = window.SG_CLOUD.getCrawlVersions ? window.SG_CLOUD.getCrawlVersions() : {};
+      const reportsList = Object.values(versions);
+
+      dom.view.innerHTML = `
+        <div class="section-title">
+          <strong>Upgrade Plans &amp; Crawl Reports</strong>
+          <div class="toolbar">
+            <span class="badge ok">Active: ${escapeHtml(plan.name)}</span>
+            ${dpgCoins !== null ? `<span class="badge accent"><i class="bi bi-coin"></i> ${dpgCoins.toLocaleString()} DPGCoins</span>` : ''}
+          </div>
+        </div>
+
+        <div class="list" style="margin-bottom:14px">
+          <strong>Daily Usage &amp; Rate Limits (${escapeHtml(usage.date)})</strong>
+          <div class="grid columns-3" style="margin-top:8px">
+            <div class="stat-card"><div class="small">AI Sitemap</div><div style="font-weight:700">${usage.aiSitemap || 0} / ${plan.aiDailyLimit}</div></div>
+            <div class="stat-card"><div class="small">AI Quality Audit</div><div style="font-weight:700">${usage.aiAnalyze || 0} / ${plan.aiDailyLimit}</div></div>
+            <div class="stat-card"><div class="small">URL Monitoring</div><div style="font-weight:700">${usage.urlMonitor || 0} / ${plan.urlOverviewDailyLimit}</div></div>
+          </div>
+        </div>
+
+        <div class="grid columns-3" style="margin-bottom:16px">
+          ${['free', 'go', 'pro'].map(pid => {
+            const p = plans[pid];
+            const isCurrent = plan.id === pid;
+            const isDisabled = curRank >= tierRank[pid];
+            return `
+              <div class="stat-card" style="display:flex;flex-direction:column;justify-content:space-between;${isCurrent?'border-color:var(--accent)':''}">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <strong style="font-size:15px;color:var(--text-strong)">${escapeHtml(p.name)}</strong>
+                    ${isCurrent ? '<span class="badge ok">Current</span>' : ''}
+                  </div>
+                  <div style="font-size:20px;font-weight:800;margin:6px 0;color:var(--text-strong)">
+                    ${p.priceInr === 0 ? 'Free' : `₹${p.priceInr} / ${p.coinCost.toLocaleString()} Coins`}
+                  </div>
+                  <div class="small" style="margin-bottom:10px">${escapeHtml(p.description)}</div>
+                  <ul class="small" style="padding-left:16px;margin:0 0 12px 0">
+                    <li>AI Features: ${p.aiDailyLimit}/day</li>
+                    <li>URL Overviews: ${p.urlOverviewDailyLimit}/day</li>
+                    <li>${p.proAutoCrawl ? '24×7 3-Hour Auto-Crawl + Diff' : 'On-demand URL Overview'}</li>
+                  </ul>
+                </div>
+                ${pid === 'free' ? `<button class="btn" disabled>Included</button>` : `
+                  <div class="grid" style="gap:6px">
+                    <button class="btn primary" data-coin-plan="${pid}" ${isDisabled ? 'disabled' : ''}>
+                      <i class="bi bi-coin"></i> ${isCurrent ? 'Active Plan' : `Pay ${p.coinCost.toLocaleString()} DPGCoins`}
+                    </button>
+                    <button class="btn" data-manual-plan="${pid}" ${isDisabled ? 'disabled' : ''}>
+                      <i class="bi bi-receipt"></i> ${isCurrent ? 'Upgraded' : `Pay ₹${p.priceInr} Manually`}
+                    </button>
+                  </div>
+                `}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="list">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <strong>Pro Crawl &amp; Content Version Diff Reports (ANH Firestore)</strong>
+            <span class="badge">${reportsList.length} URLs tracked</span>
+          </div>
+          ${reportsList.length ? reportsList.map(r => `
+            <div class="url-row">
+              <div class="left">
+                <div>
+                  <div style="font-weight:600;color:var(--text-strong)">${escapeHtml(r.url)}</div>
+                  <div class="small">HTTP ${r.statusCode} • Score: ${r.seoScore} • Hash: ${escapeHtml(r.contentHash || '-')} • ${r.diff?.changed ? 'Content Changed' : 'No Change'}</div>
+                </div>
+              </div>
+              <button class="btn icon-btn" data-view-crawl="${escapeAttr(r.url)}" title="View Crawl &amp; AI Report"><i class="bi bi-file-earmark-bar-graph"></i></button>
+            </div>
+          `).join('') : '<div class="small">No URL crawl reports yet. Click the Activity icon on any URL in URL Manager to run AI URL Analyzer monitoring.</div>'}
+        </div>
+      `;
+
+      Array.from(dom.view.querySelectorAll('[data-coin-plan]')).forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const pid = btn.dataset.coinPlan;
+          const p = plans[pid];
+          const ok = await SG_MODAL.confirm('Upgrade with DPGCoins', `Deduct ${p.coinCost.toLocaleString()} DPGCoins from your DPGNotes account to activate ${p.name} for 30 days?`, 'Deduct & Upgrade');
+          if(!ok) return;
+          try {
+            await window.SG_CLOUD.purchasePlanWithDpgCoins(pid);
+            showToast(`${p.name} activated via DPGCoins!`, 'success');
+            renderUpgradePlans();
+          } catch (err) {
+            await SG_MODAL.alert('Upgrade Failed', err.message);
+          }
+        });
+      });
+
+      Array.from(dom.view.querySelectorAll('[data-manual-plan]')).forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const pid = btn.dataset.manualPlan;
+          const p = plans[pid];
+          const utr = await SG_MODAL.prompt(`Manual Payment — ${p.name} (₹${p.priceInr})`, `Enter your UPI / Bank UTR Transaction Reference ID after paying ₹${p.priceInr} to submit to DPGNotes Admin for verification:`, '', 'e.g. UTR412345678901');
+          if(!utr) return;
+          try {
+            const reqId = await window.SG_CLOUD.submitManualPlanRequest(pid, utr);
+            await SG_MODAL.alert('Request Submitted', `Manual payment request (${reqId}) sent to DPGNotes Admin. Once verified, your ${p.name} will activate automatically.`);
+          } catch (err) {
+            await SG_MODAL.alert('Submission Failed', err.message);
+          }
+        });
+      });
+
+      Array.from(dom.view.querySelectorAll('[data-view-crawl]')).forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const r = versions[btn.dataset.viewCrawl];
+          if(!r) return;
+          const msg = `URL: ${r.url}\nStatus: HTTP ${r.statusCode}\nTitle: ${r.title || '-'}\nSEO Score: ${r.seoScore}\nCrawled At: ${r.crawledAt}\nDiff Changed: ${r.diff?.changed ? 'Yes' : 'No'}\n\n${r.diff?.preview ? 'Diff Preview:\n' + r.diff.preview + '\n\n' : ''}${r.aiSummary ? 'AI Assessment:\n' + r.aiSummary : ''}`;
+          await SG_MODAL.alert('Crawl & Version Report', msg);
+        });
+      });
     }
 
     /* -------------------------
@@ -1589,6 +1722,7 @@ textarea { min-height: 84px; resize: vertical; }
               </div>
               <div class="toolbar">
                 <a class="btn icon-btn" href="${destUrl}" target="_blank" rel="noopener noreferrer" title="Visit Destination URL"><i class="bi bi-box-arrow-up-right"></i></a>
+                <button class="btn icon-btn" data-act="monitor" data-folder="${f.id}" data-url="${u.id}" title="Monitor URL &amp; Content Diff (AI URL Analyzer)"><i class="bi bi-activity"></i></button>
                 <button class="btn icon-btn" data-act="edit" data-folder="${f.id}" data-url="${u.id}" title="Edit"><i class="bi bi-pencil"></i></button>
                 <button class="btn icon-btn danger" data-act="delete" data-folder="${f.id}" data-url="${u.id}" title="Delete"><i class="bi bi-trash"></i></button>
               </div>`;
@@ -1600,6 +1734,19 @@ textarea { min-height: 84px; resize: vertical; }
 
       Array.from(container.querySelectorAll('button[data-act]')).forEach(btn=>{
         const act = btn.dataset.act;
+        if(act==='monitor') btn.addEventListener('click', async ()=> {
+          const f = findFolder(btn.dataset.folder);
+          const u = f?.urls.find(x=>x.id===btn.dataset.url);
+          if(!u) return;
+          showToast('Running AI URL Analyzer check...', 'warn', 4000);
+          try {
+            const res = await window.SG_CLOUD.runUrlMonitorOverview(u.loc, true);
+            const msg = `URL: ${res.url}\nHTTP Status: ${res.statusCode}\nTitle: ${res.title || '-'}\nSEO Score: ${res.seoScore}\nContent Hash: ${res.contentHash || '-'}\nDiff Changed: ${res.diff?.changed ? 'Yes' : 'No'}\n${res.aiSummary ? '\nAI Summary:\n' + res.aiSummary : ''}`;
+            await SG_MODAL.alert('URL Monitoring Report', msg);
+          } catch (err) {
+            await SG_MODAL.alert('Monitor Error', err.message);
+          }
+        });
         if(act==='edit') btn.addEventListener('click', ()=> openUrlEditor({folderId:btn.dataset.folder, urlId:btn.dataset.url}));
         if(act==='delete') btn.addEventListener('click', async ()=> {
           const ok = await SG_MODAL.confirm('Delete URL', 'Remove this URL from the folder?', 'Delete');

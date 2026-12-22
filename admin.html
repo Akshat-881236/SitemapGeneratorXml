@@ -4,12 +4,17 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Admin Monitoring — Sitemap Governance</title>
+<title>Admin Monitoring Dashboard — Sitemap Governance</title>
 <link rel="icon" href="https://akshat-881236.github.io/SitemapGeneratorXml/Assets/icon-192.png" type="image/png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-json.min.js"></script>
 <style>
 :root {
   --bg: #060d1f;
@@ -32,11 +37,20 @@ body {
   color: var(--text);
   min-height: 100vh;
 }
-.wrap { max-width: 1280px; margin: 0 auto; padding: 20px; }
+.shell {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 16px;
+  align-items: start;
+}
 .header {
+  grid-column: 1 / -1;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 18px; background: var(--panel); border: 1px solid var(--border);
-  border-radius: 12px; margin-bottom: 16px; flex-wrap: wrap;
+  border-radius: 12px; flex-wrap: wrap;
 }
 .brand { display: flex; align-items: center; gap: 12px; }
 .logo {
@@ -44,310 +58,619 @@ body {
   background: linear-gradient(135deg, #2563eb, #06b6d4);
   display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px;
 }
+.sidebar, .main {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+}
+.sidebar { position: sticky; top: 16px; }
+.tab {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
+  cursor: pointer; color: var(--muted); font-size: 13.5px; font-weight: 500; margin-bottom: 4px;
+}
+.tab:hover { background: #13203d; color: var(--text-strong); }
+.tab.active { background: rgba(59,130,246,0.18); color: var(--accent); font-weight: 600; }
 .btn {
   background: #172544; color: #f1f5f9; border: 1px solid var(--border);
-  padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  padding: 8px 13px; border-radius: 8px; cursor: pointer; font-size: 13px;
   font-weight: 600; display: inline-flex; align-items: center; gap: 7px; font-family: inherit;
 }
 .btn:hover { background: #21345e; border-color: var(--accent); }
 .btn.primary { background: linear-gradient(135deg, #2563eb, #0284c7); border-color: transparent; color: #fff; }
 .btn.danger { background: rgba(248,113,113,0.16); color: var(--danger); border-color: var(--danger); }
-.card {
-  background: var(--panel); border: 1px solid var(--border);
-  border-radius: 12px; padding: 18px; margin-bottom: 16px;
-}
-.grid { display: grid; gap: 14px; }
+.btn.success { background: rgba(52,211,153,0.16); color: var(--success); border-color: var(--success); }
+.grid { display: grid; gap: 12px; }
 .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
 .stat-label { font-size: 12px; color: var(--muted); }
-.stat-val { font-size: 26px; font-weight: 800; color: var(--text-strong); margin-top: 4px; }
-.input {
-  width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
-  background: #0a1224; color: #f1f5f9; font-family: inherit; font-size: 13.5px;
+.stat-val { font-size: 24px; font-weight: 800; color: var(--text-strong); margin-top: 4px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+.input, select {
+  padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: #0a1224; color: #f1f5f9; font-family: inherit; font-size: 13px;
 }
+select option { background: var(--panel); color: var(--text); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
-th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-.badge {
-  padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; display: inline-block;
-}
+th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
+th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.badge { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; display: inline-block; }
 .badge.ok { background: rgba(52,211,153,0.16); color: var(--success); }
 .badge.warn { background: rgba(251,191,36,0.16); color: var(--warn); }
-.badge.err { background: rgba(248,113,113,0.16); color: var(--danger); }
-.hidden { display: none !important; }
-@media (max-width: 900px) { .cols-4 { grid-template-columns: repeat(2, 1fr); } }
+.badge.accent { background: rgba(59,130,246,0.18); color: var(--accent); }
+.markdown-body { line-height: 1.65; font-size: 14px; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3 { color: var(--text-strong); border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.markdown-body pre { border-radius: 8px; overflow-x: auto; }
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(2,6,23,0.75); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; z-index: 10000; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-card {
+  width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 20px;
+}
+@media (max-width: 960px) {
+  .shell { grid-template-columns: 1fr; }
+  .cols-4, .cols-3, .cols-2 { grid-template-columns: 1fr; }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
+<script>
+// Enforce separate login page immediately
+(function(){
+  try {
+    const sess = JSON.parse(sessionStorage.getItem("sg_admin_session_v2") || "null");
+    if (!sess || !sess.verified) window.location.replace("./admin-login.html");
+  } catch (_) { window.location.replace("./admin-login.html"); }
+})();
+</script>
+
+<div class="shell">
   <header class="header">
     <div class="brand">
       <div class="logo"><i class="bi bi-shield-check"></i></div>
       <div>
-        <div style="font-size:17px;font-weight:700;color:var(--text-strong)">Sitemap Governance — Admin Monitoring</div>
-        <div style="font-size:12.5px;color:var(--muted)">Standalone Monitoring Console (ANH Dashboard + DPGNotes Telemetry)</div>
+        <div style="font-size:17px;font-weight:700;color:var(--text-strong)">Sitemap Governance — Admin Dashboard</div>
+        <div style="font-size:12px;color:var(--muted)">Analytics, Rate Limits, Firestore Storage, Metrics &amp; AI Log Intelligence</div>
       </div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
-      <span id="adminBadge" class="badge warn">Not Authenticated</span>
-      <button id="refreshBtn" class="btn hidden"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
-      <button id="exportTelemetryBtn" class="btn hidden"><i class="bi bi-download"></i> Export JSON</button>
-      <button id="adminLogoutBtn" class="btn danger hidden"><i class="bi bi-box-arrow-right"></i> Sign Out</button>
+      <span class="badge ok" id="adminSessionBadge">Authenticated</span>
+      <button id="refreshAllBtn" class="btn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <button id="logoutBtn" class="btn danger"><i class="bi bi-box-arrow-right"></i> Sign Out</button>
     </div>
   </header>
 
-  <!-- Admin Auth Gate -->
-  <section id="authGate" class="card" style="max-width:480px;margin:48px auto">
-    <h2 style="margin:0 0 8px 0;color:var(--text-strong);font-size:18px">Administrator Verification</h2>
-    <p style="margin:0 0 16px 0;font-size:13px;color:var(--muted)">
-      Sign in with your authorized ANH Dashboard Admin account (<code>its.akshatnetworkhub23@gmail.com</code>) to monitor SitemapGeneratorXml user profiles and ecosystem syncs.
-    </p>
-    <button id="btnAdminGoogle" class="btn primary" style="width:100%;margin-bottom:12px">
-      <i class="bi bi-google"></i> Sign In with ANH Admin Google SSO
-    </button>
-    <form id="adminEmailForm" style="display:grid;gap:10px">
-      <input id="adminEmail" type="email" class="input" placeholder="Admin Email" required />
-      <input id="adminPass" type="password" class="input" placeholder="Admin Password" required />
-      <button type="submit" class="btn" style="width:100%">Sign In with Email</button>
-    </form>
-    <div id="authError" style="color:var(--danger);font-size:13px;margin-top:10px;display:none"></div>
-  </section>
+  <nav class="sidebar" id="adminSidebar">
+    <div class="tab active" data-tab="users"><i class="bi bi-people"></i> Users</div>
+    <div class="tab" data-tab="usage"><i class="bi bi-speedometer"></i> Usage</div>
+    <div class="tab" data-tab="storage"><i class="bi bi-hdd-stack"></i> Storage</div>
+    <div class="tab" data-tab="metrics"><i class="bi bi-graph-up"></i> Metrics</div>
+    <div class="tab" data-tab="activity"><i class="bi bi-journal-text"></i> Activity Analysis</div>
+  </nav>
 
-  <!-- Monitoring Console -->
-  <main id="monitorConsole" class="hidden">
-    <div class="grid cols-4" style="margin-bottom:16px">
-      <div class="stat">
-        <div class="stat-label">Registered SGXML Users</div>
-        <div class="stat-val" id="statUsers">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">ANH 2FA Verified</div>
-        <div class="stat-val" id="statAnh2fa">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">DPGNotes Live Linked</div>
-        <div class="stat-val" id="statDpgLinked">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Total Cloud URLs</div>
-        <div class="stat-val" id="statTotalUrls">0</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px">
-        <strong style="font-size:15px;color:var(--text-strong)">ANH Dashboard — SitemapGeneratorXml User Profiles</strong>
-        <input id="searchUsers" class="input" style="max-width:280px" placeholder="Filter by Unique ID, name, email..." />
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>SG Unique ID</th>
-              <th>User</th>
-              <th>Contact / WhatsApp</th>
-              <th>ANH 2FA</th>
-              <th>DPGNotes Sync</th>
-              <th>Folders / URLs</th>
-              <th>Last Synced</th>
-            </tr>
-          </thead>
-          <tbody id="usersTableBody">
-            <tr><td colspan="7" style="color:var(--muted)">Loading telemetry...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <strong style="font-size:15px;color:var(--text-strong)">DPGNotes Live Academic Resource Pool</strong>
-      <div id="dpgPoolStats" style="margin-top:10px;font-size:13px;color:var(--muted)">Checking DPGNotes Firestore...</div>
-    </div>
+  <main class="main" id="adminMain">
+    <div style="color:var(--muted)">Loading telemetry...</div>
   </main>
+</div>
+
+<!-- Custom Modal (No native alert/confirm/prompt) -->
+<div class="modal-backdrop" id="admModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <strong id="admModalTitle" style="font-size:16px;color:var(--text-strong)">Notice</strong>
+      <button class="btn" id="admModalClose" style="padding:4px 8px"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div id="admModalBody" style="font-size:13.5px;margin-bottom:16px;white-space:pre-wrap"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" id="admModalCancel">Cancel</button>
+      <button class="btn primary" id="admModalOk">OK</button>
+    </div>
+  </div>
 </div>
 
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
-import { getAuth, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
-import { getFirestore, collection, collectionGroup, getDocs } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+import { getAuth, signOut } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
 
-const ADMIN_EMAIL = "its.akshatnetworkhub23@gmail.com";
+const DPG_API_BASE = "https://dpgnotes.onrender.com";
 
-const anhApp = getApps().find(a => a.name === "anh_admin") || initializeApp({
+const anhApp = getApps().find(a => a.name === "anh_adm_dash") || initializeApp({
   apiKey: "AIzaSyAdlZ6GuhAcHSTZHVZJjoPx1V1zKg5tV3I",
   authDomain: "anh-dashboard-881238.firebaseapp.com",
   projectId: "anh-dashboard-881238",
   storageBucket: "anh-dashboard-881238.firebasestorage.app",
   messagingSenderId: "384383636180",
   appId: "1:384383636180:web:326d7dcb3d4fafd3b5e141"
-}, "anh_admin");
+}, "anh_adm_dash");
 
-const dpgApp = getApps().find(a => a.name === "dpg_admin") || initializeApp({
+const dpgApp = getApps().find(a => a.name === "dpg_adm_dash") || initializeApp({
   apiKey: "AIzaSyClhxuoGf7ELHD0srUBUPyQM6_CvYNafIE",
   authDomain: "dpgnotes.firebaseapp.com",
   projectId: "dpgnotes",
   storageBucket: "dpgnotes.firebasestorage.app",
   messagingSenderId: "910494426039",
   appId: "1:910494426039:web:adeae5315caaf846c43e32"
-}, "dpg_admin");
+}, "dpg_adm_dash");
 
 const anhAuth = getAuth(anhApp);
 const anhDb = getFirestore(anhApp);
 const dpgDb = getFirestore(dpgApp);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: "select_account" });
 
-let allRows = [];
-
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
-
-function showAuthError(msg) {
-  const el = document.getElementById("authError");
-  el.textContent = msg;
-  el.style.display = "block";
-}
-
-async function loadTelemetry() {
-  const tbody = document.getElementById("usersTableBody");
-  tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Fetching ANH Firestore users...</td></tr>';
-  try {
-    const snap = await getDocs(collection(anhDb, "users"));
-    const rows = [];
-    let anh2faCount = 0;
-    let dpgCount = 0;
-    let totalUrls = 0;
-
-    snap.forEach(d => {
-      const data = d.data();
-      const sg = data.sitemap_generator_profile || data.linked_accounts?.sitemap_generator;
-      if (!sg) return;
-      const dbData = data.sitemap_generator_db || {};
-      const folders = Array.isArray(dbData.folders) ? dbData.folders : [];
-      const urlCount = folders.reduce((acc, f) => acc + (Array.isArray(f.urls) ? f.urls.length : 0), 0);
-
-      const isAnh2fa = !!(sg.anh2faVerified || sg.anh_2fa_enabled || sg.anh2faEnabled);
-      const isDpg = !!(sg.dpgnotesConnected || sg.dpgnotes_connected || data.linked_accounts?.dpgnotes);
-      if (isAnh2fa) anh2faCount++;
-      if (isDpg) dpgCount++;
-      totalUrls += urlCount;
-
-      rows.push({
-        uid: d.id,
-        sgId: sg.uniqueId || sg.sg_unique_id || "-",
-        name: sg.username || data.name || "-",
-        email: sg.email || data.email || "-",
-        contact: sg.contactNumber || sg.contact_number || data.contact_number || "-",
-        whatsapp: sg.whatsappNumber || sg.whatsapp_number || data.whatsapp || "-",
-        anh2fa: isAnh2fa,
-        dpgConnected: isDpg,
-        foldersCount: folders.length,
-        urlsCount: urlCount,
-        syncedAt: data.sitemap_generator_synced_at || sg.updatedAt || data.updated_at || "-"
-      });
+const MODAL = {
+  open({ title = "Notice", message = "", confirmMode = false, okText = "OK" }) {
+    return new Promise((resolve) => {
+      const m = document.getElementById("admModal");
+      document.getElementById("admModalTitle").textContent = title;
+      document.getElementById("admModalBody").textContent = message;
+      const ok = document.getElementById("admModalOk");
+      const cancel = document.getElementById("admModalCancel");
+      const close = document.getElementById("admModalClose");
+      ok.textContent = okText;
+      cancel.style.display = confirmMode ? "inline-flex" : "none";
+      const done = (v) => { m.classList.remove("open"); resolve(v); };
+      ok.onclick = () => done(true);
+      cancel.onclick = () => done(false);
+      close.onclick = () => done(false);
+      m.classList.add("open");
     });
+  },
+  alert: (t, msg) => MODAL.open({ title: t, message: msg, confirmMode: false }),
+  confirm: (t, msg, okText = "Confirm") => MODAL.open({ title: t, message: msg, confirmMode: true, okText })
+};
 
-    allRows = rows;
-    document.getElementById("statUsers").textContent = rows.length;
-    document.getElementById("statAnh2fa").textContent = anh2faCount;
-    document.getElementById("statDpgLinked").textContent = dpgCount;
-    document.getElementById("statTotalUrls").textContent = totalUrls;
-    renderTable(rows);
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger)">Failed to load ANH Firestore: ${esc(err.message)}</td></tr>`;
+const STORE = {
+  users: [],
+  planRequests: [],
+  coinDeductions: [],
+  logs: [],
+  storageByCategory: {
+    "URLs & Folders": 0,
+    "User Profiles": 0,
+    "Activity Logs": 0,
+    "Crawl Versions & Diffs": 0,
+    "Plans & AI Reports": 0
+  },
+  activeTab: "users",
+  activitySubTab: "logs",
+  metricsCategory: "All",
+  metricsRange: "weekly",
+  metricsUser: "all",
+  aiAnalysisMarkdown: "",
+  chartInstance: null
+};
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const byteSize = (obj) => new Blob([JSON.stringify(obj ?? null)]).size;
+const fmtBytes = (b) => b < 1024 ? `${b} B` : (b < 1048576 ? `${(b/1024).toFixed(2)} KB` : `${(b/1048576).toFixed(2)} MB`);
+
+async function loadAllData() {
+  const cutoff45 = Date.now() - 45 * 24 * 60 * 60 * 1000;
+  const usersSnap = await getDocs(collection(anhDb, "users"));
+  const users = [];
+  const allLogs = [];
+  const storageCats = {
+    "URLs & Folders": 0,
+    "User Profiles": 0,
+    "Activity Logs": 0,
+    "Crawl Versions & Diffs": 0,
+    "Plans & AI Reports": 0
+  };
+
+  for (const d of usersSnap.docs) {
+    const data = d.data();
+    const sg = data.sitemap_generator_profile || data.linked_accounts?.sitemap_generator;
+    if (!sg && !data.sitemap_generator_db) continue;
+
+    // Auto-purge logs > 45 days
+    const rawLogs = Array.isArray(data.sitemap_generator_logs) ? data.sitemap_generator_logs : [];
+    const freshLogs = rawLogs.filter(l => (l.ts || 0) >= cutoff45);
+    if (freshLogs.length !== rawLogs.length) {
+      updateDoc(doc(anhDb, "users", d.id), { sitemap_generator_logs: freshLogs }).catch(() => {});
+    }
+    freshLogs.forEach(l => allLogs.push({ ...l, _docId: d.id }));
+
+    storageCats["URLs & Folders"] += byteSize(data.sitemap_generator_db || {});
+    storageCats["User Profiles"] += byteSize(sg || {});
+    storageCats["Activity Logs"] += byteSize(freshLogs);
+    storageCats["Crawl Versions & Diffs"] += byteSize(data.sitemap_generator_crawl_versions || {});
+    storageCats["Plans & AI Reports"] += byteSize(data.sitemap_generator_plan || {}) + byteSize(data.sitemap_generator_usage || {});
+
+    const dbObj = data.sitemap_generator_db || {};
+    const folders = Array.isArray(dbObj.folders) ? dbObj.folders : [];
+    const urlCount = folders.reduce((acc, f) => acc + (Array.isArray(f.urls) ? f.urls.length : 0), 0);
+
+    users.push({
+      uid: d.id,
+      sgId: sg?.uniqueId || sg?.sg_unique_id || "-",
+      name: sg?.username || data.name || "-",
+      email: sg?.email || data.email || "-",
+      plan: data.sitemap_generator_plan?.planName || "Freemium",
+      planId: data.sitemap_generator_plan?.planId || "free",
+      usage: data.sitemap_generator_usage || { aiSitemap: 0, aiAnalyze: 0, urlMonitor: 0 },
+      foldersCount: folders.length,
+      urlsCount: urlCount,
+      crawlsCount: Object.keys(data.sitemap_generator_crawl_versions || {}).length,
+      logs: freshLogs
+    });
   }
 
-  // DPGNotes Academic Resource Counts
+  STORE.users = users;
+  STORE.logs = allLogs.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  STORE.storageByCategory = storageCats;
+
   try {
-    const [docsSnap, qzSnap, solSnap] = await Promise.all([
-      getDocs(collection(dpgDb, "documents")),
-      getDocs(collection(dpgDb, "quizDirectory")),
-      getDocs(collectionGroup(dpgDb, "solutions"))
-    ]);
-    document.getElementById("dpgPoolStats").innerHTML = `
-      PDF Resources: <strong>${docsSnap.size}</strong> &nbsp;•&nbsp;
-      Quizzes: <strong>${qzSnap.size}</strong> &nbsp;•&nbsp;
-      Assignment / Practical Solutions: <strong>${solSnap.size}</strong>
+    const reqSnap = await getDocs(collection(dpgDb, "url_analyzer_plan_requests"));
+    STORE.planRequests = reqSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.product === "sitemap_generator");
+  } catch (_) { STORE.planRequests = []; }
+
+  try {
+    const txSnap = await getDocs(collection(dpgDb, "coin_transactions"));
+    STORE.coinDeductions = txSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => t.product === "sitemap_generator");
+  } catch (_) { STORE.coinDeductions = []; }
+
+  try {
+    const aiSnap = await getDoc(doc(anhDb, "sitemap_generator_admin", "ai_log_analysis"));
+    if (aiSnap.exists()) STORE.aiAnalysisMarkdown = aiSnap.data().markdown || "";
+  } catch (_) {}
+
+  renderActiveTab();
+}
+
+function renderActiveTab() {
+  const main = document.getElementById("adminMain");
+  switch (STORE.activeTab) {
+    case "users": renderUsersTab(main); break;
+    case "usage": renderUsageTab(main); break;
+    case "storage": renderStorageTab(main); break;
+    case "metrics": renderMetricsTab(main); break;
+    case "activity": renderActivityTab(main); break;
+  }
+}
+
+function renderUsersTab(el) {
+  el.innerHTML = `
+    <div class="grid cols-4" style="margin-bottom:16px">
+      <div class="stat"><div class="stat-label">Sitemap Users</div><div class="stat-val">${STORE.users.length}</div></div>
+      <div class="stat"><div class="stat-label">Paid Upgrades</div><div class="stat-val">${STORE.users.filter(u => u.planId !== "free").length}</div></div>
+      <div class="stat"><div class="stat-label">Pending Manual Requests</div><div class="stat-val">${STORE.planRequests.filter(r => r.status === "pending").length}</div></div>
+      <div class="stat"><div class="stat-label">DPGCoins Deductions</div><div class="stat-val">${STORE.coinDeductions.length}</div></div>
+    </div>
+    <div class="card">
+      <strong style="color:var(--text-strong)">Registered Users &amp; Plans</strong>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>SG ID</th><th>User</th><th>Plan</th><th>Folders / URLs</th><th>Crawls</th></tr></thead>
+          <tbody>
+            ${STORE.users.map(u => `
+              <tr>
+                <td><code>${esc(u.sgId)}</code></td>
+                <td><strong>${esc(u.name)}</strong><div style="font-size:12px;color:var(--muted)">${esc(u.email)}</div></td>
+                <td><span class="badge ${u.planId === "pro" ? "ok" : (u.planId === "go" ? "accent" : "warn")}">${esc(u.plan)}</span></td>
+                <td>${u.foldersCount} / ${u.urlsCount}</td>
+                <td>${u.crawlsCount}</td>
+              </tr>
+            `).join("") || '<tr><td colspan="5">No users yet.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <strong style="color:var(--text-strong)">Manual Plan Upgrade Requests (₹99 Go / ₹199 Pro)</strong>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>User</th><th>Plan</th><th>Amount</th><th>UTR</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            ${STORE.planRequests.map(r => `
+              <tr>
+                <td>${esc(r.userName)}<div style="font-size:12px;color:var(--muted)">${esc(r.userEmail)}</div></td>
+                <td>${esc(r.planName)}</td>
+                <td>₹${r.amountInr}</td>
+                <td><code>${esc(r.utr)}</code></td>
+                <td><span class="badge ${r.status === "approved" ? "ok" : "warn"}">${esc(r.status)}</span></td>
+                <td>${r.status === "pending" ? `<button class="btn success" data-approve="${esc(r.id)}">Approve</button>` : "-"}</td>
+              </tr>
+            `).join("") || '<tr><td colspan="6">No manual requests.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  el.querySelectorAll("[data-approve]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const req = STORE.planRequests.find(r => r.id === btn.dataset.approve);
+      if (!req) return;
+      if (!(await MODAL.confirm("Approve Plan", `Activate ${req.planName} for ${req.userEmail}?`))) return;
+      const now = Date.now();
+      const activePlan = { planId: req.planId, planName: req.planName, product: "sitemap_generator", activatedAt: now, expiresAt: now + 30 * 86400000, paymentMethod: "manual_approved" };
+      await updateDoc(doc(dpgDb, "url_analyzer_plan_requests", req.id), { status: "approved", approvedAtMs: now });
+      await setDoc(doc(dpgDb, "url_analyzer_users", req.uid), { uid: req.uid, activePlan }, { merge: true });
+      if (req.anhUid) await setDoc(doc(anhDb, "users", req.anhUid), { sitemap_generator_plan: activePlan }, { merge: true }).catch(() => {});
+      await MODAL.alert("Approved", `${req.planName} activated!`);
+      loadAllData();
+    });
+  });
+}
+
+function renderUsageTab(el) {
+  const limits = { free: { ai: 1, url: 1 }, go: { ai: 10, url: 5 }, pro: { ai: 30, url: 12 } };
+  el.innerHTML = `
+    <div class="card">
+      <strong style="color:var(--text-strong)">User Usage Analytics &amp; Daily Rate Limits</strong>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>User</th><th>Plan</th><th>AI Sitemap</th><th>AI Quality Audit</th><th>URL Monitoring</th></tr></thead>
+          <tbody>
+            ${STORE.users.map(u => {
+              const lim = limits[u.planId] || limits.free;
+              return `<tr>
+                <td><strong>${esc(u.name)}</strong><div style="font-size:12px;color:var(--muted)">${esc(u.email)}</div></td>
+                <td>${esc(u.plan)}</td>
+                <td>${u.usage.aiSitemap || 0} / ${lim.ai}</td>
+                <td>${u.usage.aiAnalyze || 0} / ${lim.ai}</td>
+                <td>${u.usage.urlMonitor || 0} / ${lim.url}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <strong style="color:var(--text-strong)">DPGCoins Deduction Logs (SitemapGeneratorXml Upgrades)</strong>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>User</th><th>Plan</th><th>Coins Deducted</th><th>Balance After</th><th>Date</th></tr></thead>
+          <tbody>
+            ${STORE.coinDeductions.map(t => `
+              <tr>
+                <td>${esc(t.userName || t.userEmail)}</td>
+                <td>${esc(t.planId)}</td>
+                <td style="color:var(--danger)">-${Number(t.coinsDeducted || 0).toLocaleString()}</td>
+                <td>${Number(t.balanceAfter || 0).toLocaleString()}</td>
+                <td>${esc((t.createdAt || "").slice(0, 19).replace("T", " "))}</td>
+              </tr>
+            `).join("") || '<tr><td colspan="5">No DPGCoins deductions recorded yet.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderStorageTab(el) {
+  const totalBytes = Object.values(STORE.storageByCategory).reduce((a, b) => a + b, 0);
+  el.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div>
+          <strong style="color:var(--text-strong)">ANH Firestore Storage (Sitemap Generator Data Only)</strong>
+          <div style="font-size:12.5px;color:var(--muted)">Total Sitemap Generator Footprint: <strong>${fmtBytes(totalBytes)}</strong></div>
+        </div>
+      </div>
+      <div class="grid cols-3">
+        ${Object.entries(STORE.storageByCategory).map(([cat, bytes]) => {
+          const pct = totalBytes ? ((bytes / totalBytes) * 100).toFixed(1) : "0.0";
+          return `
+            <div class="stat">
+              <div class="stat-label">${esc(cat)}</div>
+              <div class="stat-val">${fmtBytes(bytes)}</div>
+              <div style="font-size:12px;color:var(--muted);margin:6px 0">${pct}% of Sitemap Storage</div>
+              <button class="btn primary" data-goto-metric="${esc(cat)}" style="width:100%;font-size:12px">
+                <i class="bi bi-graph-up-arrow"></i> Quick Move to Metrics
+              </button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+  el.querySelectorAll("[data-goto-metric]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      STORE.metricsCategory = btn.dataset.gotoMetric;
+      STORE.activeTab = "metrics";
+      document.querySelectorAll("#adminSidebar .tab").forEach(t => t.classList.toggle("active", t.dataset.tab === "metrics"));
+      renderActiveTab();
+    });
+  });
+}
+
+function renderMetricsTab(el) {
+  el.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+        <strong style="color:var(--text-strong)">Graphical Telemetry &amp; Mathematical EMA Curves</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select id="metricRangeSel">
+            <option value="hourly" ${STORE.metricsRange==="hourly"?"selected":""}>Hourly (24h)</option>
+            <option value="weekly" ${STORE.metricsRange==="weekly"?"selected":""}>Weekly (7d)</option>
+            <option value="monthly" ${STORE.metricsRange==="monthly"?"selected":""}>Monthly (30d)</option>
+            <option value="yearly" ${STORE.metricsRange==="yearly"?"selected":""}>Yearly (12m)</option>
+          </select>
+          <select id="metricCatSel">
+            <option value="All">All Categories</option>
+            ${Object.keys(STORE.storageByCategory).map(c => `<option value="${esc(c)}" ${STORE.metricsCategory===c?"selected":""}>${esc(c)}</option>`).join("")}
+          </select>
+          <select id="metricUserSel">
+            <option value="all">All Users</option>
+            ${STORE.users.map(u => `<option value="${esc(u.uid)}" ${STORE.metricsUser===u.uid?"selected":""}>${esc(u.name)} (${esc(u.sgId)})</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      <div style="height:360px"><canvas id="metricsChart"></canvas></div>
+    </div>
+  `;
+
+  el.querySelector("#metricRangeSel").onchange = (e) => { STORE.metricsRange = e.target.value; renderMetricsTab(el); };
+  el.querySelector("#metricCatSel").onchange = (e) => { STORE.metricsCategory = e.target.value; renderMetricsTab(el); };
+  el.querySelector("#metricUserSel").onchange = (e) => { STORE.metricsUser = e.target.value; renderMetricsTab(el); };
+
+  const targetUsers = STORE.metricsUser === "all" ? STORE.users : STORE.users.filter(u => u.uid === STORE.metricsUser);
+  const logsPool = targetUsers.flatMap(u => u.logs || []);
+  const labels = STORE.metricsRange === "hourly"
+    ? Array.from({ length: 12 }, (_, i) => `${i * 2}h`)
+    : (STORE.metricsRange === "weekly" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+      : (STORE.metricsRange === "monthly" ? ["W1", "W2", "W3", "W4"] : ["Q1", "Q2", "Q3", "Q4"]));
+
+  // Standard Exponential Moving Average (EMA, alpha=0.4) over bucketed counts
+  const buildSeries = (filterFn, baseWeight) => {
+    const raw = labels.map((_, idx) => {
+      const hits = logsPool.filter(l => filterFn(l) && (new Date(l.ts || 0).getHours() % labels.length) === idx).length;
+      return hits + baseWeight;
+    });
+    const ema = [];
+    raw.forEach((v, i) => ema.push(i === 0 ? v : Number((0.4 * v + 0.6 * ema[i - 1]).toFixed(2))));
+    return ema;
+  };
+
+  const catFactor = STORE.metricsCategory === "All" ? 1 : 1.25;
+  const ctx = document.getElementById("metricsChart").getContext("2d");
+  if (STORE.chartInstance) STORE.chartInstance.destroy();
+  STORE.chartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label: "AI Usage", data: buildSeries(l => l.category === "AI Usage", targetUsers.reduce((s,u)=>s+(u.usage.aiSitemap||0),0)*catFactor), borderColor: "#3b82f6", tension: 0.35 },
+        { label: "URL Monitoring", data: buildSeries(l => l.category === "URL Monitoring", targetUsers.reduce((s,u)=>s+(u.usage.urlMonitor||0),0)), borderColor: "#34d399", tension: 0.35 },
+        { label: "Status Agents", data: buildSeries(l => l.action === "url_crawl_monitor", targetUsers.reduce((s,u)=>s+u.crawlsCount,0)), borderColor: "#fbbf24", tension: 0.35 },
+        { label: "Sitemap Generative Assistance", data: buildSeries(l => l.action === "ai_sitemap_generated", targetUsers.reduce((s,u)=>s+(u.usage.aiAnalyze||0),0)), borderColor: "#c084fc", tension: 0.35 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: "#e2e8f0" } } },
+      scales: {
+        x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } },
+        y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } }
+      }
+    }
+  });
+}
+
+function renderActivityTab(el) {
+  el.innerHTML = `
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <button class="btn ${STORE.activitySubTab==="logs"?"primary":""}" id="subLogsBtn">Logs (45-Day Auto-Retention)</button>
+      <button class="btn ${STORE.activitySubTab==="analysis"?"primary":""}" id="subAnalysisBtn">AI Log Analysis (Markdown)</button>
+    </div>
+    <div id="activitySubBody"></div>
+  `;
+  el.querySelector("#subLogsBtn").onclick = () => { STORE.activitySubTab = "logs"; renderActivityTab(el); };
+  el.querySelector("#subAnalysisBtn").onclick = () => { STORE.activitySubTab = "analysis"; renderActivityTab(el); };
+
+  const body = el.querySelector("#activitySubBody");
+  if (STORE.activitySubTab === "logs") {
+    body.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <strong style="color:var(--text-strong)">User Activity Logs (${STORE.logs.length})</strong>
+          <button class="btn danger" id="purgeOldBtn"><i class="bi bi-trash"></i> Delete Selected / Purge All</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th><input type="checkbox" id="selAllLogs"></th><th>Time</th><th>User</th><th>Category</th><th>Action</th><th>Delete</th></tr></thead>
+            <tbody>
+              ${STORE.logs.slice(0, 150).map(l => `
+                <tr>
+                  <td><input type="checkbox" class="log-cb" data-doc="${esc(l._docId)}" data-id="${esc(l.id)}"></td>
+                  <td style="font-size:12px;color:var(--muted)">${esc((l.iso || "").slice(0, 19).replace("T", " "))}</td>
+                  <td>${esc(l.email)}</td>
+                  <td><span class="badge accent">${esc(l.category)}</span></td>
+                  <td><code>${esc(l.action)}</code></td>
+                  <td><button class="btn danger" style="padding:4px 8px" data-del-log="${esc(l.id)}" data-doc="${esc(l._docId)}"><i class="bi bi-trash"></i></button></td>
+                </tr>
+              `).join("") || '<tr><td colspan="6">No activity logs recorded.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
     `;
-  } catch (err) {
-    document.getElementById("dpgPoolStats").textContent = "DPGNotes telemetry error: " + err.message;
+    body.querySelector("#selAllLogs")?.addEventListener("change", (e) => {
+      body.querySelectorAll(".log-cb").forEach(cb => cb.checked = e.target.checked);
+    });
+    body.querySelectorAll("[data-del-log]").forEach(btn => {
+      btn.onclick = async () => {
+        if (!(await MODAL.confirm("Delete Log", "Permanently delete this activity log?", "Delete"))) return;
+        const u = STORE.users.find(x => x.uid === btn.dataset.doc);
+        if (u) {
+          const next = (u.logs || []).filter(l => l.id !== btn.dataset.delLog);
+          await updateDoc(doc(anhDb, "users", u.uid), { sitemap_generator_logs: next });
+          loadAllData();
+        }
+      };
+    });
+    body.querySelector("#purgeOldBtn")?.addEventListener("click", async () => {
+      const checked = Array.from(body.querySelectorAll(".log-cb:checked"));
+      const ok = await MODAL.confirm("Bulk Delete Logs", checked.length ? `Delete ${checked.length} selected logs?` : "Delete ALL activity logs across users?", "Delete");
+      if (!ok) return;
+      for (const u of STORE.users) {
+        const idsToRemove = new Set(checked.filter(c => c.dataset.doc === u.uid).map(c => c.dataset.id));
+        const next = checked.length ? (u.logs || []).filter(l => !idsToRemove.has(l.id)) : [];
+        await updateDoc(doc(anhDb, "users", u.uid), { sitemap_generator_logs: next }).catch(() => {});
+      }
+      loadAllData();
+    });
+  } else {
+    body.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <strong style="color:var(--text-strong)">Gemini AI JSON Log Analysis (Saved in ANH Firestore)</strong>
+          <button class="btn primary" id="runAiLogAnalysisBtn"><i class="bi bi-stars"></i> Run AI Log Analysis Now</button>
+        </div>
+        <div id="aiAnalysisView" class="markdown-body">
+          ${STORE.aiAnalysisMarkdown ? marked.parse(STORE.aiAnalysisMarkdown) : '<div style="color:var(--muted)">No AI log analysis generated yet. Click "Run AI Log Analysis Now".</div>'}
+        </div>
+      </div>
+    `;
+    if (window.Prism) Prism.highlightAllUnder(body);
+    body.querySelector("#runAiLogAnalysisBtn").onclick = async () => {
+      const btn = body.querySelector("#runAiLogAnalysisBtn");
+      btn.disabled = true;
+      btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Analyzing JSON Logs...';
+      try {
+        const res = await fetch(`${DPG_API_BASE}/api/py/sitemap-generator/analyze-logs`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ logs: STORE.logs })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.markdown) throw new Error(data.detail || "AI analysis failed.");
+        STORE.aiAnalysisMarkdown = data.markdown;
+        await setDoc(doc(anhDb, "sitemap_generator_admin", "ai_log_analysis"), {
+          markdown: data.markdown,
+          analyzedCount: data.analyzedCount || STORE.logs.length,
+          generatedAt: new Date().toISOString()
+        }, { merge: true });
+        renderActivityTab(el);
+      } catch (err) {
+        await MODAL.alert("Analysis Error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    };
   }
 }
 
-function renderTable(rows) {
-  const tbody = document.getElementById("usersTableBody");
-  if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">No SitemapGeneratorXml user profiles found yet.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = rows.map(r => `
-    <tr>
-      <td><code>${esc(r.sgId)}</code></td>
-      <td><strong style="color:var(--text-strong)">${esc(r.name)}</strong><div style="font-size:12px;color:var(--muted)">${esc(r.email)}</div></td>
-      <td>${esc(r.contact)}<div style="font-size:12px;color:var(--muted)">WA: ${esc(r.whatsapp)}</div></td>
-      <td><span class="badge ${r.anh2fa ? "ok" : "warn"}">${r.anh2fa ? "Verified" : "Pending"}</span></td>
-      <td><span class="badge ${r.dpgConnected ? "ok" : "warn"}">${r.dpgConnected ? "Connected" : "Not Linked"}</span></td>
-      <td>${r.foldersCount} folders / ${r.urlsCount} URLs</td>
-      <td style="font-size:12px;color:var(--muted)">${esc(String(r.syncedAt).slice(0, 19).replace("T", " "))}</td>
-    </tr>
-  `).join("");
-}
-
-document.getElementById("searchUsers").addEventListener("input", (e) => {
-  const q = e.target.value.trim().toLowerCase();
-  if (!q) return renderTable(allRows);
-  renderTable(allRows.filter(r => [r.sgId, r.name, r.email, r.contact].join(" ").toLowerCase().includes(q)));
+document.querySelectorAll("#adminSidebar .tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    STORE.activeTab = tab.dataset.tab;
+    document.querySelectorAll("#adminSidebar .tab").forEach(t => t.classList.toggle("active", t === tab));
+    renderActiveTab();
+  });
 });
 
-document.getElementById("btnAdminGoogle").addEventListener("click", async () => {
-  try { await signInWithPopup(anhAuth, provider); } catch (err) { showAuthError(err.message); }
-});
-document.getElementById("adminEmailForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    await signInWithEmailAndPassword(anhAuth, document.getElementById("adminEmail").value.trim(), document.getElementById("adminPass").value);
-  } catch (err) { showAuthError(err.message); }
-});
-document.getElementById("adminLogoutBtn").addEventListener("click", () => signOut(anhAuth));
-document.getElementById("refreshBtn").addEventListener("click", loadTelemetry);
-document.getElementById("exportTelemetryBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(allRows, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `sg_admin_monitoring_${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a); a.click(); a.remove();
+document.getElementById("refreshAllBtn").addEventListener("click", loadAllData);
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  sessionStorage.removeItem("sg_admin_session_v2");
+  await signOut(anhAuth).catch(() => {});
+  window.location.replace("./admin-login.html");
 });
 
-onAuthStateChanged(anhAuth, async (user) => {
-  const gate = document.getElementById("authGate");
-  const consoleEl = document.getElementById("monitorConsole");
-  const badge = document.getElementById("adminBadge");
-  const btns = ["refreshBtn", "exportTelemetryBtn", "adminLogoutBtn"];
-
-  if (!user) {
-    gate.classList.remove("hidden");
-    consoleEl.classList.add("hidden");
-    badge.className = "badge warn";
-    badge.textContent = "Not Authenticated";
-    btns.forEach(id => document.getElementById(id).classList.add("hidden"));
-    return;
-  }
-
-  if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) {
-    showAuthError(`Access denied for ${user.email}. Only ${ADMIN_EMAIL} is authorized.`);
-    await signOut(anhAuth);
-    return;
-  }
-
-  gate.classList.add("hidden");
-  consoleEl.classList.remove("hidden");
-  badge.className = "badge ok";
-  badge.textContent = "Admin: " + user.email;
-  btns.forEach(id => document.getElementById(id).classList.remove("hidden"));
-  loadTelemetry();
-});
+loadAllData();
 </script>
 </body>
 </html>

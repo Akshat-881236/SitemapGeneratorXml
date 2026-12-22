@@ -933,6 +933,7 @@ async function callDpgGeminiAI(promptText, contextObj = {}) {
 }
 
 async function generateSitemapWithAI(sitePrompt) {
+  await checkAndConsumeQuota("aiSitemap");
   const prompt = `You are an expert SEO & XML Sitemap Architect. Based on this website description: "${sitePrompt}", generate a JSON array of 6 to 12 recommended sitemap URLs.
 Return ONLY valid JSON (no markdown fences) in this exact format:
 [{"loc":"https://example.com/","title":"Home","changefreq":"daily","priority":"1.0","description":"Main landing page","tags":["home"]}]`;
@@ -942,10 +943,12 @@ Return ONLY valid JSON (no markdown fences) in this exact format:
   if (!jsonMatch) throw new Error("AI did not return a valid URL array.");
   const parsed = JSON.parse(jsonMatch[0]);
   if (!Array.isArray(parsed) || !parsed.length) throw new Error("AI returned an empty sitemap.");
+  await logActivity("ai_sitemap_generated", "AI Usage", { count: parsed.length });
   return parsed;
 }
 
 async function analyzeSitemapWithAI(dbSnapshot) {
+  await checkAndConsumeQuota("aiAnalyze");
   const summary = {
     meta: dbSnapshot.meta,
     folderCount: (dbSnapshot.folders || []).length,
@@ -956,15 +959,325 @@ async function analyzeSitemapWithAI(dbSnapshot) {
     }))
   };
   const prompt = `Analyze this XML Sitemap & SEO structure for crawlability, priority distribution, duplicate risks, metadata completeness, and actionable improvements. Keep the response structured with clear bullet points.\n\nData:\n${JSON.stringify(summary)}`;
-  return await callDpgGeminiAI(prompt, { task: "analyze_sitemap" });
+  const res = await callDpgGeminiAI(prompt, { task: "analyze_sitemap" });
+  await logActivity("ai_quality_audit", "AI Usage", { folderCount: summary.folderCount });
+  return res;
 }
 
 /* =========================================================
-   9. Auth State Listener & Init
+   9. Plans, Rate Limits, DPGCoins Upgrade & 3-Hour Pro Crawl
+   ========================================================= */
+const AIUA_BASE_URL = "https://ai-advance-url-analyzer.vercel.app";
+
+const SG_PLANS = {
+  free: {
+    id: "free",
+    name: "Freemium",
+    priceInr: 0,
+    coinCost: 0,
+    aiDailyLimit: 1,
+    urlOverviewDailyLimit: 1,
+    proAutoCrawl: false,
+    description: "Simple features with 1 use per day for every AI feature."
+  },
+  go: {
+    id: "go",
+    name: "Go Plan",
+    priceInr: 99,
+    coinCost: 79200,
+    aiDailyLimit: 10,
+    urlOverviewDailyLimit: 5,
+    proAutoCrawl: false,
+    description: "AI URL Analyzer integration with 5 URL Overviews per day."
+  },
+  pro: {
+    id: "pro",
+    name: "Pro Plan",
+    priceInr: 199,
+    coinCost: 159200,
+    aiDailyLimit: 30,
+    urlOverviewDailyLimit: 12,
+    proAutoCrawl: true,
+    description: "12 URL Overviews/day + 24x7 Auto-Crawl every 3 hours with content version diff & AI reports."
+  }
+};
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getLocalUsage() {
+  const u = loadLocalJson("sg_usage_v1", { date: todayKey(), aiSitemap: 0, aiAnalyze: 0, urlMonitor: 0 });
+  if (u.date !== todayKey()) return { date: todayKey(), aiSitemap: 0, aiAnalyze: 0, urlMonitor: 0 };
+  return u;
+}
+
+async function getActivePlanId() {
+  const localPlan = cloudState.anhProfile?.sitemap_generator_plan?.planId || loadLocalJson("sg_active_plan_v1", { planId: "free" }).planId;
+  if (cloudState.dpgUid) {
+    try {
+      const snap = await getDoc(doc(dpgDb, "url_analyzer_users", cloudState.dpgUid));
+      if (snap.exists()) {
+        const ap = snap.data()?.activePlan;
+        if (ap && ap.planId && (!ap.expiresAt || ap.expiresAt > Date.now())) {
+          saveLocalJson("sg_active_plan_v1", ap);
+          return ap.planId;
+        }
+      }
+    } catch (_) {}
+  }
+  return SG_PLANS[localPlan] ? localPlan : "free";
+}
+
+async function getPlanAndUsage() {
+  const planId = await getActivePlanId();
+  const plan = SG_PLANS[planId] || SG_PLANS.free;
+  const usage = getLocalUsage();
+  let dpgCoins = null;
+  if (cloudState.dpgUid) {
+    try {
+      const snap = await getDoc(doc(dpgDb, "users", cloudState.dpgUid));
+      if (snap.exists()) {
+        const d = snap.data();
+        dpgCoins = Number(d.dpgCoins ?? d.coins ?? 0);
+      }
+    } catch (_) {}
+  }
+  return { plan, usage, dpgCoins };
+}
+
+async function checkAndConsumeQuota(kind) {
+  const { plan, usage } = await getPlanAndUsage();
+  if (kind === "aiSitemap" || kind === "aiAnalyze") {
+    const used = Number(usage[kind] || 0);
+    if (used >= plan.aiDailyLimit) {
+      throw new Error(`Daily limit reached for ${plan.name} (${used}/${plan.aiDailyLimit}). Upgrade your plan for higher limits.`);
+    }
+    usage[kind] = used + 1;
+  } else if (kind === "urlMonitor") {
+    const used = Number(usage.urlMonitor || 0);
+    if (used >= plan.urlOverviewDailyLimit) {
+      throw new Error(`Daily URL Overview limit reached for ${plan.name} (${used}/${plan.urlOverviewDailyLimit}). Upgrade your plan.`);
+    }
+    usage.urlMonitor = used + 1;
+  }
+  saveLocalJson("sg_usage_v1", usage);
+  if (cloudState.anhUser && !cloudState.anhUser.isLocalFallback) {
+    await setDoc(doc(anhDb, "users", cloudState.anhUser.uid), {
+      sitemap_generator_usage: usage,
+      updated_at: new Date().toISOString()
+    }, { merge: true }).catch(() => {});
+  }
+  notifyUI();
+}
+
+async function purchasePlanWithDpgCoins(planId) {
+  const plan = SG_PLANS[planId];
+  if (!plan || plan.id === "free") throw new Error("Select Go or Pro plan to upgrade.");
+  if (!cloudState.anhUser) throw new Error("Please sign in first.");
+  if (!cloudState.dpgUid) throw new Error("Connect your DPGNotes account in Authenticator App to pay with DPGCoins.");
+
+  const userRef = doc(dpgDb, "users", cloudState.dpgUid);
+  const snap = await getDoc(userRef);
+  if (!snap.exists()) throw new Error("DPGNotes user profile not found.");
+  const uData = snap.data();
+  const currentCoins = Number(uData.dpgCoins ?? uData.coins ?? 0);
+  if (currentCoins < plan.coinCost) {
+    throw new Error(`Insufficient DPGCoins. Need ${plan.coinCost.toLocaleString()}, you have ${currentCoins.toLocaleString()}.`);
+  }
+
+  const now = Date.now();
+  const expiresAt = now + 30 * 24 * 60 * 60 * 1000;
+  const newBalance = currentCoins - plan.coinCost;
+
+  // 1) Deduct coins on DPGNotes user
+  await updateDoc(userRef, {
+    dpgCoins: newBalance,
+    coins: newBalance,
+    updatedAt: new Date().toISOString()
+  });
+
+  // 2) Record deduction log visible to Admin & Contributor in Manage DPGCoins
+  const txId = `sg_deduct_${now}_${Math.random().toString(36).slice(2, 7)}`;
+  await setDoc(doc(dpgDb, "coin_transactions", txId), {
+    id: txId,
+    uid: cloudState.dpgUid,
+    userEmail: cloudState.sgProfile?.email || uData.email || "",
+    userName: cloudState.sgProfile?.username || uData.name || "Contributor",
+    type: "deduction",
+    amount: -plan.coinCost,
+    coinsDeducted: plan.coinCost,
+    balanceAfter: newBalance,
+    reason: `SitemapGeneratorXml ${plan.name} Upgrade (-${plan.coinCost.toLocaleString()} DPGCoins)`,
+    product: "sitemap_generator",
+    planId: plan.id,
+    sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+    createdAtMs: now,
+    createdAt: new Date().toISOString()
+  }).catch(() => {});
+
+  // 3) Activate plan in DPGNotes & ANH Firestore
+  const activePlan = {
+    planId: plan.id,
+    planName: plan.name,
+    product: "sitemap_generator",
+    activatedAt: now,
+    expiresAt,
+    paymentMethod: "dpgcoins",
+    coinCost: plan.coinCost
+  };
+  await setDoc(doc(dpgDb, "url_analyzer_users", cloudState.dpgUid), {
+    uid: cloudState.dpgUid,
+    email: cloudState.sgProfile?.email || "",
+    name: cloudState.sgProfile?.username || "",
+    product: "sitemap_generator",
+    sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+    activePlan,
+    updatedAt: new Date().toISOString()
+  }, { merge: true }).catch(() => {});
+
+  if (!cloudState.anhUser.isLocalFallback) {
+    await setDoc(doc(anhDb, "users", cloudState.anhUser.uid), {
+      sitemap_generator_plan: activePlan,
+      updated_at: new Date().toISOString()
+    }, { merge: true }).catch(() => {});
+  }
+
+  saveLocalJson("sg_active_plan_v1", activePlan);
+  await logActivity("plan_upgraded_dpgcoins", "Plans", { planId: plan.id, coinCost: plan.coinCost });
+  notifyUI();
+  return activePlan;
+}
+
+async function submitManualPlanRequest(planId, utrRef, notes = "") {
+  const plan = SG_PLANS[planId];
+  if (!plan || plan.id === "free") throw new Error("Invalid plan selected.");
+  if (!cloudState.anhUser) throw new Error("Please sign in first.");
+  if (!utrRef || String(utrRef).trim().length < 4) throw new Error("Please enter a valid UTR / Payment Reference ID.");
+
+  const uid = cloudState.dpgUid || cloudState.anhUser.uid;
+  const reqId = `sg_req_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  await setDoc(doc(dpgDb, "url_analyzer_plan_requests", reqId), {
+    requestId: reqId,
+    uid,
+    anhUid: cloudState.anhUser.uid,
+    sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+    userEmail: cloudState.sgProfile?.email || cloudState.anhUser.email || "",
+    userName: cloudState.sgProfile?.username || cloudState.anhUser.displayName || "User",
+    product: "sitemap_generator",
+    planId: plan.id,
+    planName: plan.name,
+    amountInr: plan.priceInr,
+    utr: String(utrRef).trim(),
+    notes: String(notes || "").trim(),
+    status: "pending",
+    createdAtMs: Date.now(),
+    createdAt: new Date().toISOString()
+  });
+  await logActivity("manual_plan_request", "Plans", { planId: plan.id, amountInr: plan.priceInr });
+  return reqId;
+}
+
+async function runUrlMonitorOverview(targetUrl, force = false) {
+  await checkAndConsumeQuota("urlMonitor");
+  const { plan } = await getPlanAndUsage();
+  const versions = loadLocalJson("sg_crawl_versions_v1", {});
+  const prev = versions[targetUrl] || null;
+
+  let resultData = null;
+  if (plan.proAutoCrawl) {
+    const res = await fetch(`${DPGNOTES_API_BASE}/api/py/sitemap-generator/crawl-and-diff`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: targetUrl,
+        planId: "pro",
+        lastCrawledAtMs: prev?.crawledAtMs || 0,
+        previousContent: prev?.contentSnippet || "",
+        force
+      })
+    });
+    resultData = await res.json();
+    if (resultData.skipped) return resultData;
+  } else {
+    const res = await fetch(`${AIUA_BASE_URL}/api/sitemap-generator/process-url`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: targetUrl, scope: "basic", previousContent: prev?.contentSnippet || "" })
+    });
+    const crawl = await res.json();
+    resultData = { success: true, skipped: false, crawledAtMs: Date.now(), crawl, aiSummary: "" };
+  }
+
+  const record = {
+    url: targetUrl,
+    statusCode: resultData.crawl?.statusCode || 0,
+    title: resultData.crawl?.title || "",
+    seoScore: resultData.crawl?.seoScore || 0,
+    contentHash: resultData.crawl?.contentHash || "",
+    contentSnippet: resultData.crawl?.contentSnippet || "",
+    diff: resultData.crawl?.diff || null,
+    aiSummary: resultData.aiSummary || "",
+    crawledAtMs: resultData.crawledAtMs || Date.now(),
+    crawledAt: new Date().toISOString()
+  };
+
+  versions[targetUrl] = record;
+  saveLocalJson("sg_crawl_versions_v1", versions);
+
+  if (cloudState.anhUser && !cloudState.anhUser.isLocalFallback) {
+    await setDoc(doc(anhDb, "users", cloudState.anhUser.uid), {
+      sitemap_generator_crawl_versions: versions,
+      updated_at: new Date().toISOString()
+    }, { merge: true }).catch(() => {});
+  }
+
+  await logActivity("url_crawl_monitor", "URL Monitoring", { url: targetUrl, statusCode: record.statusCode });
+  notifyUI();
+  return record;
+}
+
+function getCrawlVersions() {
+  return loadLocalJson("sg_crawl_versions_v1", {});
+}
+
+async function logActivity(action, category = "System", meta = {}) {
+  const entry = {
+    id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    action,
+    category,
+    meta,
+    uid: cloudState.anhUser?.uid || "guest",
+    email: cloudState.sgProfile?.email || cloudState.anhUser?.email || "guest",
+    sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+    ts: Date.now(),
+    iso: new Date().toISOString()
+  };
+  const cutoff = Date.now() - 45 * 24 * 60 * 60 * 1000;
+  const localLogs = loadLocalJson("sg_activity_logs_v1", []).filter((l) => l.ts >= cutoff);
+  localLogs.push(entry);
+  saveLocalJson("sg_activity_logs_v1", localLogs.slice(-200));
+
+  if (cloudState.anhUser && !cloudState.anhUser.isLocalFallback) {
+    try {
+      const userRef = doc(anhDb, "users", cloudState.anhUser.uid);
+      const snap = await getDoc(userRef);
+      const existing = (snap.exists() && Array.isArray(snap.data().sitemap_generator_logs))
+        ? snap.data().sitemap_generator_logs.filter((l) => (l.ts || 0) >= cutoff)
+        : [];
+      existing.push(entry);
+      await setDoc(userRef, { sitemap_generator_logs: existing.slice(-300) }, { merge: true });
+    } catch (_) {}
+  }
+}
+
+/* =========================================================
+   10. Auth State Listener & Init
    ========================================================= */
 onAuthStateChanged(anhAuth, async (user) => {
   if (user) {
     await hydrateFromAnhUser(user);
+    await logActivity("user_sign_in", "Auth", { method: "anh" });
   } else if (!dpgAuth.currentUser) {
     cloudState.anhUser = null;
     cloudState.syncStatus = "local";
@@ -975,6 +1288,7 @@ onAuthStateChanged(anhAuth, async (user) => {
 restoreFromIdbOrCloud();
 
 window.SG_CLOUD = {
+  SG_PLANS,
   getState: () => ({ ...cloudState }),
   persistDbEverywhere,
   idbGet,
@@ -989,5 +1303,11 @@ window.SG_CLOUD = {
   startDpgRealtimeSitemapSync,
   stopDpgRealtimeSitemapSync,
   generateSitemapWithAI,
-  analyzeSitemapWithAI
+  analyzeSitemapWithAI,
+  getPlanAndUsage,
+  purchasePlanWithDpgCoins,
+  submitManualPlanRequest,
+  runUrlMonitorOverview,
+  getCrawlVersions,
+  logActivity
 };
