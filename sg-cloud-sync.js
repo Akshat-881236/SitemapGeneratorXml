@@ -689,6 +689,9 @@ async function unlinkConnection(target = "all") {
 
 async function signOutAll() {
   stopDpgRealtimeSitemapSync();
+  ["dpg_realtime_pdfs", "dpg_realtime_quizzes", "dpg_realtime_assignments", "dpg_realtime_practicals"].forEach((fid) => {
+    if (window.SITEMAP_APP?.removeExternalFolder) window.SITEMAP_APP.removeExternalFolder(fid);
+  });
   await signOut(anhAuth).catch(() => {});
   await signOut(dpgAuth).catch(() => {});
   cloudState.anhUser = null;
@@ -768,76 +771,99 @@ function upsertDynamicFolder(folderId, folderName, urlsList) {
   window.SITEMAP_APP.upsertExternalFolder(folderId, folderName, urlsList);
 }
 
-function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
+async function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
   stopDpgRealtimeSitemapSync();
-  const targetUid = String(dpgUid || "").trim();
-  const targetEmail = norm(email || cloudState.sgProfile?.email || cloudState.anhUser?.email);
-  if (!targetUid && !targetEmail) return;
+  ["dpg_realtime_pdfs", "dpg_realtime_quizzes", "dpg_realtime_assignments", "dpg_realtime_practicals"].forEach((fid) => {
+    if (window.SITEMAP_APP?.removeExternalFolder) window.SITEMAP_APP.removeExternalFolder(fid);
+  });
 
+  let targetUid = String(dpgUid || dpgAuth.currentUser?.uid || "").trim();
+  const targetEmail = norm(email || cloudState.sgProfile?.email || cloudState.anhUser?.email);
+  if (!targetUid && targetEmail) {
+    try {
+      const uq = query(collection(dpgDb, "users"), where("email", "==", targetEmail));
+      const usnap = await getDocs(uq);
+      if (!usnap.empty) targetUid = usnap.docs[0].id;
+    } catch (_) {}
+  }
+  if (!targetUid) {
+    cloudState.realtimeStats.active = false;
+    notifyUI();
+    return;
+  }
+
+  cloudState.dpgUid = targetUid;
   cloudState.realtimeStats.active = true;
 
   const bl = getBlocklist();
   const isFBlocked = (fid) => bl.folders.some((f) => f.id === fid);
   const isUBlocked = (loc, title) => bl.urls.some((u) => norm(u.loc) === norm(loc) || (title && u.title && norm(u.title) === norm(title)));
 
-  // Ensure non-blocked category folders exist (even if empty when user has 0 contributions)
   if (!isFBlocked("dpg_realtime_pdfs")) upsertDynamicFolder("dpg_realtime_pdfs", "DPGNotes — PDF Resources (Live)", []);
   if (!isFBlocked("dpg_realtime_quizzes")) upsertDynamicFolder("dpg_realtime_quizzes", "DPGNotes — Quizzes (Live)", []);
   if (!isFBlocked("dpg_realtime_assignments")) upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", []);
   if (!isFBlocked("dpg_realtime_practicals")) upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", []);
 
-  // 1) PDF Resources contributed ONLY by this user
-  const unsubDocs = onSnapshot(
-    collection(dpgDb, "documents"),
-    (snap) => {
-      if (isFBlocked("dpg_realtime_pdfs")) return;
-      const pdfUrls = [];
-      snap.forEach((d) => {
-        const data = d.data();
-        const docUid = String(data.uid || data.uploaderUid || data.userId || "").trim();
-        const docEmail = norm(data.uploaderEmail || data.email || "");
-        const isOwner = (targetUid && docUid === targetUid) || (targetEmail && docEmail === targetEmail);
-        if (!isOwner) return;
+  // 1) PDF Resources: Firestore-level query strictly by userId == targetUid (and legacy uploaderUid == targetUid)
+  const pdfMapByUserId = new Map();
+  const pdfMapByUploaderUid = new Map();
+  const flushPdfs = () => {
+    if (isFBlocked("dpg_realtime_pdfs")) return;
+    const merged = new Map([...pdfMapByUserId, ...pdfMapByUploaderUid]);
+    const pdfUrls = Array.from(merged.values());
+    cloudState.realtimeStats.pdfs = pdfUrls.length;
+    cloudState.realtimeStats.lastSyncAt = new Date().toISOString();
+    upsertDynamicFolder("dpg_realtime_pdfs", "DPGNotes — PDF Resources (Live)", pdfUrls);
+    notifyUI();
+  };
+  const mapPdfDoc = (d) => {
+    const data = d.data();
+    const docId = data.documentId || d.id;
+    if (!docId) return null;
+    const loc = `${DPGNOTES_WEB_ORIGIN}/dpgnotes-pdf-viewer.html?resourceId=${encodeURIComponent(docId)}`;
+    const title = data.title || "Academic PDF Resource";
+    if (isUBlocked(loc, title)) return null;
+    return {
+      id: "dpg_pdf_" + docId,
+      loc,
+      title,
+      description: data.description || `Study notes for ${data.discipline || data.subject || "students"}`,
+      tags: Array.isArray(data.tags) ? data.tags : [data.discipline || "PDF", data.category || "Notes"].filter(Boolean),
+      network: "external",
+      logo: "https://dpgnotes.web.app/ANH.png",
+      lastmod: new Date().toISOString(),
+      changefreq: "weekly",
+      priority: "0.8"
+    };
+  };
 
-        const docId = data.documentId || d.id;
-        if (!docId) return;
-        const loc = `${DPGNOTES_WEB_ORIGIN}/dpgnotes-pdf-viewer.html?resourceId=${encodeURIComponent(docId)}`;
-        const title = data.title || "Academic PDF Resource";
-        if (isUBlocked(loc, title)) return;
-        pdfUrls.push({
-          id: "dpg_pdf_" + docId,
-          loc,
-          title,
-          description: data.description || `Study notes for ${data.discipline || data.subject || "students"}`,
-          tags: Array.isArray(data.tags) ? data.tags : [data.discipline || "PDF", data.category || "Notes"].filter(Boolean),
-          network: "external",
-          logo: "https://dpgnotes.web.app/ANH.png",
-          lastmod: new Date().toISOString(),
-          changefreq: "weekly",
-          priority: "0.8"
-        });
-      });
-      cloudState.realtimeStats.pdfs = pdfUrls.length;
-      cloudState.realtimeStats.lastSyncAt = new Date().toISOString();
-      upsertDynamicFolder("dpg_realtime_pdfs", "DPGNotes — PDF Resources (Live)", pdfUrls);
-      notifyUI();
+  const unsubDocs1 = onSnapshot(
+    query(collection(dpgDb, "documents"), where("userId", "==", targetUid)),
+    (snap) => {
+      pdfMapByUserId.clear();
+      snap.forEach((d) => { const item = mapPdfDoc(d); if (item) pdfMapByUserId.set(item.id, item); });
+      flushPdfs();
     },
-    (err) => console.warn("DPG PDFs snapshot error:", err)
+    (err) => console.warn("DPG PDFs (userId) snapshot error:", err)
+  );
+  const unsubDocs2 = onSnapshot(
+    query(collection(dpgDb, "documents"), where("uploaderUid", "==", targetUid)),
+    (snap) => {
+      pdfMapByUploaderUid.clear();
+      snap.forEach((d) => { const item = mapPdfDoc(d); if (item) pdfMapByUploaderUid.set(item.id, item); });
+      flushPdfs();
+    },
+    (err) => console.warn("DPG PDFs (uploaderUid) snapshot error:", err)
   );
 
-  // 2) Quizzes owned ONLY by this user
+  // 2) Quizzes: Firestore-level query strictly by ownerUid == targetUid
   const unsubQuizzes = onSnapshot(
-    collection(dpgDb, "quizDirectory"),
+    query(collection(dpgDb, "quizDirectory"), where("ownerUid", "==", targetUid)),
     (snap) => {
       if (isFBlocked("dpg_realtime_quizzes")) return;
       const quizUrls = [];
       snap.forEach((d) => {
         const data = d.data();
-        const ownerUid = String(data.ownerUid || data.uid || "").trim();
-        const ownerEmail = norm(data.ownerEmail || data.email || "");
-        const isOwner = (targetUid && ownerUid === targetUid) || (targetEmail && ownerEmail === targetEmail);
-        if (!isOwner) return;
-
         const qzId = data.quizId || d.id;
         if (!qzId) return;
         const loc = `${DPGNOTES_WEB_ORIGIN}/Quizes/index.html?quizId=${encodeURIComponent(qzId)}`;
@@ -864,56 +890,75 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
     (err) => console.warn("DPG Quizzes snapshot error:", err)
   );
 
-  // 3) Assignment & Practical Solutions contributed ONLY by this user
-  const unsubSolutions = onSnapshot(
-    collectionGroup(dpgDb, "solutions"),
+  // 3) Assignment Solutions: Firestore-level subcollection strictly under assignment_solutions/{targetUid}/solutions
+  const unsubAssign = onSnapshot(
+    collection(dpgDb, "assignment_solutions", targetUid, "solutions"),
     (snap) => {
+      if (isFBlocked("dpg_realtime_assignments")) return;
       const assignUrls = [];
-      const pracUrls = [];
       snap.forEach((d) => {
         const data = d.data();
-        const parentContribUid = d.ref.parent?.parent?.id || "";
-        const contribUid = String(data.contributorUid || data.uid || parentContribUid || "").trim();
-        const contribEmail = norm(data.contributorEmail || data.uploaderEmail || "");
-        const isOwner = (targetUid && contribUid === targetUid) || (targetEmail && contribEmail === targetEmail);
-        if (!isOwner) return;
-
         const solId = data.id || d.id;
-        const path = d.ref.path;
-        const isPractical = path.includes("practical_solutions") || (solId && solId.startsWith("prac_"));
-        const loc = isPractical
-          ? `${DPGNOTES_WEB_ORIGIN}/PracticalSolution/index.html?id=${encodeURIComponent(solId)}`
-          : `${DPGNOTES_WEB_ORIGIN}/AssignmentSolution/index.html?id=${encodeURIComponent(solId)}`;
-        const title = data.subjectName ? `${data.subjectName} (${data.course || data.subjectCode || "Solution"})` : (data.subjectCode || "Academic Solution");
+        if (!solId) return;
+        const loc = `${DPGNOTES_WEB_ORIGIN}/AssignmentSolution/index.html?id=${encodeURIComponent(solId)}`;
+        const title = data.subjectName ? `${data.subjectName} (${data.course || data.subjectCode || "Solution"})` : (data.subjectCode || "Assignment Solution");
         if (isUBlocked(loc, title)) return;
-        const entry = {
-          id: (isPractical ? "dpg_prac_" : "dpg_assign_") + solId,
+        assignUrls.push({
+          id: "dpg_assign_" + solId,
           loc,
           title,
-          description: isPractical
-            ? `Verified practical lab experiments & code for ${data.subjectName || solId}`
-            : `Verified assignment solutions for ${data.subjectName || solId}`,
-          tags: Array.isArray(data.tags) ? data.tags : [isPractical ? "Practical" : "Assignment", data.subjectCode || "Solution"].filter(Boolean),
+          description: `Verified assignment solutions for ${data.subjectName || solId}`,
+          tags: Array.isArray(data.tags) ? data.tags : ["Assignment", data.subjectCode || "Solution"].filter(Boolean),
           network: "external",
           logo: "https://dpgnotes.web.app/ANH.png",
           lastmod: new Date().toISOString(),
           changefreq: "weekly",
           priority: "0.8"
-        };
-        if (isPractical) pracUrls.push(entry);
-        else assignUrls.push(entry);
+        });
       });
       cloudState.realtimeStats.assignments = assignUrls.length;
-      cloudState.realtimeStats.practicals = pracUrls.length;
       cloudState.realtimeStats.lastSyncAt = new Date().toISOString();
-      if (!isFBlocked("dpg_realtime_assignments")) upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", assignUrls);
-      if (!isFBlocked("dpg_realtime_practicals")) upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", pracUrls);
+      upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", assignUrls);
       notifyUI();
     },
-    (err) => console.warn("DPG Solutions snapshot error:", err)
+    (err) => console.warn("DPG Assignment Solutions snapshot error:", err)
   );
 
-  cloudState.realtimeUnsubs.push(unsubDocs, unsubQuizzes, unsubSolutions);
+  // 4) Practical Solutions: Firestore-level subcollection strictly under practical_solutions/{targetUid}/solutions
+  const unsubPrac = onSnapshot(
+    collection(dpgDb, "practical_solutions", targetUid, "solutions"),
+    (snap) => {
+      if (isFBlocked("dpg_realtime_practicals")) return;
+      const pracUrls = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        const solId = data.id || d.id;
+        if (!solId) return;
+        const loc = `${DPGNOTES_WEB_ORIGIN}/PracticalSolution/index.html?id=${encodeURIComponent(solId)}`;
+        const title = data.subjectName ? `${data.subjectName} (${data.course || data.subjectCode || "Solution"})` : (data.subjectCode || "Practical Solution");
+        if (isUBlocked(loc, title)) return;
+        pracUrls.push({
+          id: "dpg_prac_" + solId,
+          loc,
+          title,
+          description: `Verified practical lab experiments & code for ${data.subjectName || solId}`,
+          tags: Array.isArray(data.tags) ? data.tags : ["Practical", data.subjectCode || "Solution"].filter(Boolean),
+          network: "external",
+          logo: "https://dpgnotes.web.app/ANH.png",
+          lastmod: new Date().toISOString(),
+          changefreq: "weekly",
+          priority: "0.8"
+        });
+      });
+      cloudState.realtimeStats.practicals = pracUrls.length;
+      cloudState.realtimeStats.lastSyncAt = new Date().toISOString();
+      upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", pracUrls);
+      notifyUI();
+    },
+    (err) => console.warn("DPG Practical Solutions snapshot error:", err)
+  );
+
+  cloudState.realtimeUnsubs.push(unsubDocs1, unsubDocs2, unsubQuizzes, unsubAssign, unsubPrac);
   notifyUI();
 }
 

@@ -8,7 +8,7 @@
    VERSIONING
    (Change version to trigger update)
 =============================== */
-const SW_VERSION = "v2.0.6";
+const SW_VERSION = "v2.1.0";
 const CACHE_NAME = `sitemap-generator-${SW_VERSION}`;
 
 /* ===============================
@@ -21,23 +21,7 @@ const APP_SHELL = [
   "./sg-cloud-sync.js",
   "./manifest.json",
   "./seoLoader.js",
-  "./pwa.js",
-  "/SitemapGeneratorXml/README.md",
-  "/SitemapGeneratorXml/LICENSE",
-  "/SitemapGeneratorXml/Assets/icon-192.png",
-  "/SitemapGeneratorXml/Assets/icon-72.png",
-  "/SitemapGeneratorXml/Assets/icon-96.png",
-  "/SitemapGeneratorXml/Assets/icon-128.png",
-  "/SitemapGeneratorXml/Assets/icon-144.png",
-  "/SitemapGeneratorXml/Assets/icon-256.png",
-  "/SitemapGeneratorXml/Assets/icon-384.png",
-  "/SitemapGeneratorXml/Assets/icon-512.png",
-
-  // External CDN files (cached after first load)
-  "https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css",
-  "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
-  "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
-  "active_session.json"
+  "./pwa.js"
 ];
 
 /* =========================================================
@@ -47,7 +31,7 @@ const APP_SHELL = [
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(APP_SHELL);
+      return cache.addAll(APP_SHELL).catch(() => {});
     })
   );
 
@@ -82,30 +66,24 @@ self.addEventListener("activate", event => {
 
 /* =========================================================
    FETCH STRATEGY
-   - Cache First for App Shell
-   - Network First for everything else
+   - Network First for fresh updates, Cache fallback offline
 ========================================================= */
 self.addEventListener("fetch", event => {
   const req = event.request;
-
-  // Ignore non-GET
   if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req).then(cacheRes => {
-      if (cacheRes) {
-        return cacheRes;
-      }
-
-      return fetch(req)
-        .then(networkRes => {
-          return caches.open(CACHE_NAME).then(cache => {
-            cache.put(req, networkRes.clone());
-            return networkRes;
-          });
-        })
-        .catch(() => offlineFallback(req));
-    })
+    fetch(req)
+      .then(networkRes => {
+        if (networkRes && networkRes.ok) {
+          const copy = networkRes.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
+        }
+        return networkRes;
+      })
+      .catch(() => caches.match(req).then(c => c || offlineFallback(req)))
   );
 });
 
