@@ -1625,7 +1625,7 @@ textarea { min-height: 84px; resize: vertical; }
                 <div class="small">User: <strong style="color:var(--text-strong)">${escapeHtml(cloud.sgProfile?.username || '-')}</strong></div>
                 <div class="small">Email: <strong style="color:var(--text-strong)">${escapeHtml(cloud.sgProfile?.email || cloud.anhUser.email)}</strong></div>
                 <div class="small">Unique ID: <code>${escapeHtml(cloud.sgProfile?.uniqueId || '-')}</code></div>
-                <div class="small">Contact / WhatsApp: ${escapeHtml(cloud.sgProfile?.contactNumber || '-')} / ${escapeHtml(cloud.sgProfile?.whatsappNumber || '-')}</div>
+                ${(cloud.sgProfile?.contactNumber || cloud.sgProfile?.whatsappNumber) ? `<div class="small">Contact / WhatsApp: ${escapeHtml(cloud.sgProfile?.contactNumber || '-')} / ${escapeHtml(cloud.sgProfile?.whatsappNumber || '-')}</div>` : ''}
               </div>
               <div class="toolbar">
                 <button class="btn" id="btnVerifyAnhSso"><i class="bi bi-patch-check"></i> Verify ANH SSO</button>

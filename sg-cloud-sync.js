@@ -1314,7 +1314,11 @@ async function runUrlMonitorOverview(targetUrl, force = false) {
         force
       })
     });
-    resultData = await res.json();
+    const rawText = await res.text();
+    try { resultData = JSON.parse(rawText); } catch (_) { throw new Error(`Pro crawl service returned HTTP ${res.status}: ${rawText.slice(0, 140)}`); }
+    if (!res.ok || resultData?.success === false) {
+      throw new Error(resultData?.error || resultData?.crawl?.error || `Pro crawl failed (HTTP ${res.status})`);
+    }
     if (resultData.skipped) return resultData;
   } else {
     const res = await fetch(`${AIUA_BASE_URL}/api/sitemap-generator/process-url`, {
@@ -1322,7 +1326,12 @@ async function runUrlMonitorOverview(targetUrl, force = false) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: targetUrl, scope: "basic", previousContent: prev?.contentSnippet || "" })
     });
-    const crawl = await res.json();
+    const rawText = await res.text();
+    let crawl = null;
+    try { crawl = JSON.parse(rawText); } catch (_) { throw new Error(`AI URL Analyzer returned HTTP ${res.status}: ${rawText.slice(0, 140)}`); }
+    if (!res.ok || crawl?.success === false) {
+      throw new Error(crawl?.error || `AI URL Analyzer failed (HTTP ${res.status})`);
+    }
     resultData = { success: true, skipped: false, crawledAtMs: Date.now(), crawl, aiSummary: "" };
   }
 
