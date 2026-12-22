@@ -958,7 +958,7 @@ async function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
     (err) => console.warn("DPG Practical Solutions snapshot error:", err)
   );
 
-  cloudState.realtimeUnsubs.push(unsubDocs1, unsubDocs2, unsubQuizzes, unsubAssign, unsubPrac);
+  cloudState.realtimeUnsubs.push(unsubDocs0, unsubDocs1, unsubDocs2, unsubQuizzes, unsubAssign, unsubPrac);
   notifyUI();
 }
 
