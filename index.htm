@@ -1992,7 +1992,9 @@ textarea { min-height: 84px; resize: vertical; }
       dom.view.querySelector('#buildAllBtn').addEventListener('click', ()=> {
         const selected = gatherSelectedUrls();
         if(!selected.length){ showToast('No URLs selected','warn'); return; }
-        const xml = SITpe:'sitemap',ts:Date.now(),xml};
+        const xml = SITEMAP.buildSitemap(selected);
+        dom.view.querySelector('#xmlPreview').textContent = xml;
+        currentDB._lastGenerated = {type:'sitemap',ts:Date.now(),xml};
         autosave();
         showToast('Sitemap generated ('+selected.length+' URLs)','success');
       });
