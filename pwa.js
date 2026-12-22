@@ -66,7 +66,7 @@
 
     document.body.appendChild(installBanner);
 
-    document.getElementById("pwaInstallBtn").onclick = async () => {
+    installBanner.querySelector("#pwaInstallBtn").addEventListener("click", async () => {
       localStorage.setItem("sg_pwa_banner_dismissed", "1");
       installBanner?.remove();
       installBanner = null;
@@ -76,22 +76,22 @@
       deferredInstallPrompt.prompt();
       await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
-    };
+    });
 
-    document.getElementById("visitProjectHubSiteBtn").onclick = () => {
+    installBanner.querySelector("#visitProjectHubSiteBtn").addEventListener("click", () => {
       window.open(
         "https://akshat-881236.github.io/sitemapjs/",
         "_blank",
         "noopener"
       );
-    };
+    });
 
-    document.getElementById("pwaDismissBtn").onclick = () => {
+    installBanner.querySelector("#pwaDismissBtn").addEventListener("click", () => {
       localStorage.setItem("sg_pwa_banner_dismissed", "1");
       installBanner?.remove();
       installBanner = null;
       deferredInstallPrompt = null;
-    };
+    });
   }
 
   /* =====================================================
