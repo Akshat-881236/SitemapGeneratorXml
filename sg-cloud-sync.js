@@ -560,8 +560,18 @@ async function signInWithAnhEmail(email, password) {
 
 async function hydrateFromAnhUser(user, knownDpgUid = null) {
   if (!user) return;
-  cloudState.anhUser = user;
   const cleanEmail = (user.email || "").toLowerCase();
+  const prevEmail = (cloudState.sgProfile?.email || "").toLowerCase();
+  if (prevEmail && cleanEmail && prevEmail !== cleanEmail) {
+    ["dpg_realtime_pdfs", "dpg_realtime_quizzes", "dpg_realtime_assignments", "dpg_realtime_practicals"].forEach((fid) => {
+      if (window.SITEMAP_APP?.removeExternalFolder) window.SITEMAP_APP.removeExternalFolder(fid);
+    });
+    localStorage.removeItem("sg_active_plan_v1");
+    localStorage.removeItem("sg_usage_v1");
+    localStorage.removeItem("sg_crawl_versions_v1");
+    localStorage.removeItem("sg_blocklist_v1");
+  }
+  cloudState.anhUser = user;
 
   let data = {};
   if (!user.isLocalFallback) {
