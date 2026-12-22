@@ -1,5 +1,5 @@
 /**
- * SitemapGeneratorXml — IndexedDB + ANH Dashboard Firestore + DPGNotes Real-Time Sync Module
+ * SitemapGeneratorXml — IndexedDB + ANH Dashboard Firestore + DPGNotes Real-Time & Gemini AI Sync Module
  * Works seamlessly on GitHub Pages (https://akshat-881236.github.io/SitemapGeneratorXml/) and localhost.
  */
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
@@ -19,6 +19,7 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteField,
   collection,
   collectionGroup,
   query,
@@ -51,6 +52,7 @@ const DPG_FIREBASE_CONFIG = {
 
 const ANH_DASHBOARD_ORIGIN = "https://anh-dashboard-881238.web.app";
 const DPGNOTES_WEB_ORIGIN = "https://dpgnotes.web.app";
+const DPGNOTES_API_BASE = "https://dpgnotes.onrender.com";
 
 const anhApp = getApps().find((a) => a.name === "anh_sg") || initializeApp(ANH_FIREBASE_CONFIG, "anh_sg");
 const anhAuth = getAuth(anhApp);
@@ -63,7 +65,7 @@ const dpgAuth = getAuth(dpgApp);
 const dpgDb = getFirestore(dpgApp);
 
 /* =========================================================
-   2. IndexedDB Persistent Store (Non-destructive alongside localStorage)
+   2. IndexedDB Persistent Store
    ========================================================= */
 const IDB_NAME = "SitemapGeneratorDB";
 const IDB_VERSION = 1;
@@ -92,8 +94,7 @@ async function idbGet(key) {
     const db = await openIDB();
     return await new Promise((resolve) => {
       const tx = db.transaction(IDB_STORE, "readonly");
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.get(key);
+      const req = tx.objectStore(IDB_STORE).get(key);
       req.onsuccess = () => resolve(req.result ? req.result.value : null);
       req.onerror = () => resolve(null);
     });
@@ -107,8 +108,7 @@ async function idbSet(key, value) {
     const db = await openIDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, "readwrite");
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.put({ key, value, updatedAt: Date.now() });
+      const req = tx.objectStore(IDB_STORE).put({ key, value, updatedAt: Date.now() });
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
     });
@@ -133,7 +133,6 @@ async function idbDelete(key) {
    3. Cloud State & Helpers
    ========================================================= */
 const LOCAL_PROFILE_KEY = "sg_cloud_profile_v1";
-const LOCAL_AUTH_STATE_KEY = "sg_auth_apps_v1";
 
 const cloudState = {
   anhUser: null,
@@ -142,7 +141,6 @@ const cloudState = {
   dpgConnected: false,
   dpgUid: null,
   dpgEmail: null,
-  dpgUserData: null,
   anh2faVerified: false,
   dpg2faVerified: false,
   realtimeUnsubs: [],
@@ -154,7 +152,7 @@ const cloudState = {
     lastSyncAt: null,
     active: false
   },
-  syncStatus: "local" // 'local' | 'syncing' | 'synced' | 'error'
+  syncStatus: "local"
 };
 
 function loadLocalJson(key, fallback) {
@@ -199,11 +197,9 @@ let syncDebounceTimer = null;
 
 async function persistDbEverywhere(dbPayload) {
   if (!dbPayload || typeof dbPayload !== "object") return;
-  // Always persist to IndexedDB
   await idbSet("sg_db_v1", dbPayload);
 
-  // If signed into ANH Dashboard, sync exact format to ANH Firestore users/{uid}
-  if (cloudState.anhUser) {
+  if (cloudState.anhUser && !cloudState.anhUser.isLocalFallback) {
     cloudState.syncStatus = "syncing";
     notifyUI();
     clearTimeout(syncDebounceTimer);
@@ -239,7 +235,6 @@ async function persistDbEverywhere(dbPayload) {
 }
 
 async function restoreFromIdbOrCloud() {
-  // Check IndexedDB first if localStorage is empty or older
   const idbDb = await idbGet("sg_db_v1");
   if (idbDb && typeof idbDb === "object" && Array.isArray(idbDb.folders)) {
     const lsRaw = localStorage.getItem("sg_db_v1");
@@ -255,7 +250,7 @@ async function restoreFromIdbOrCloud() {
 /* =========================================================
    5. ANH Dashboard SSO & 2FA Challenge Flow
    ========================================================= */
-function launchAnhSsoVerification({ email, name }) {
+function launchAnhSsoVerification({ email }) {
   return new Promise((resolve, reject) => {
     const challengeId = `sg2fa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     const challengeSecret = `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
@@ -291,21 +286,68 @@ function launchAnhSsoVerification({ email, name }) {
     const timer = setInterval(() => {
       if (popup.closed && !settled) {
         cleanup();
-        // If user closed after signing in / reviewing, allow fallback check via Firebase Auth
         resolve({ verified: false, closed: true });
       }
     }, 500);
   });
 }
 
-function openAnhDashboardInjector() {
-  const redirectUrl = encodeURIComponent(window.location.href);
-  window.open(`${ANH_DASHBOARD_ORIGIN}/?mode=injector&redirect=${redirectUrl}`, "_blank", "noopener");
+/* =========================================================
+   6. Account Creation & Email/Password Auth Fix
+      (ANH Dashboard uses Google SSO or DPGNotes Email/Password + /api/anh/session)
+   ========================================================= */
+async function authenticateWithDpgEmailPassword(cleanEmail, password, displayName, allowCreate = false) {
+  try {
+    const cred = await signInWithEmailAndPassword(dpgAuth, cleanEmail, password);
+    return cred.user;
+  } catch (err) {
+    if (allowCreate && (err.code === "auth/user-not-found" || err.code === "auth/invalid-credential")) {
+      try {
+        const created = await createUserWithEmailAndPassword(dpgAuth, cleanEmail, password);
+        if (displayName) await updateProfile(created.user, { displayName }).catch(() => {});
+        await setDoc(
+          doc(dpgDb, "users", created.user.uid),
+          {
+            uid: created.user.uid,
+            name: displayName || cleanEmail.split("@")[0],
+            email: cleanEmail,
+            createdAt: new Date().toISOString()
+          },
+          { merge: true }
+        ).catch(() => {});
+        return created.user;
+      } catch (createErr) {
+        if (createErr.code === "auth/email-already-in-use") {
+          throw new Error("Incorrect password for this email. Please check your password or use Google SSO.");
+        }
+        throw createErr;
+      }
+    }
+    if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
+      throw new Error("Incorrect Email or Password. Please verify your credentials or use Google SSO.");
+    }
+    if (err.code === "auth/user-not-found") {
+      throw new Error("No account found with this email. Switch to 'Create Account' or use ANH Google SSO.");
+    }
+    throw err;
+  }
 }
 
-/* =========================================================
-   6. Account Creation & Sign-In (ANH Dashboard + Auto-Connect DPGNotes)
-   ========================================================= */
+async function resolveAnhUidByEmail(cleanEmail) {
+  try {
+    const idxSnap = await getDoc(doc(anhDb, "email_index", cleanEmail));
+    if (idxSnap.exists() && idxSnap.data().uid) {
+      return idxSnap.data().uid;
+    }
+  } catch (_) {}
+  try {
+    const q = query(collection(anhDb, "users"), where("email", "==", cleanEmail));
+    const snap = await getDocs(q);
+    if (!snap.empty) return snap.docs[0].id;
+  } catch (_) {}
+  return null;
+}
+
 async function createOrLinkAccount({
   username,
   email,
@@ -327,56 +369,49 @@ async function createOrLinkAccount({
   if (!cleanContact) throw new Error("Contact Number is required.");
   if (!enableAnh2fa) throw new Error("ANH Dashboard 2FA Authenticator is compulsory.");
 
-  let userCred = null;
+  let anhUser = null;
+  let dpgUser = null;
+
   if (!useDefaultPassword && password) {
     if (password.length < 8) {
       throw new Error("Strong Password must be at least 8 characters, or check 'Use Default ANH/DPGNotes Password'.");
     }
-    try {
-      userCred = await signInWithEmailAndPassword(anhAuth, cleanEmail, password);
-    } catch (signInErr) {
-      if (signInErr.code === "auth/user-not-found" || signInErr.code === "auth/invalid-credential") {
-        // Try creating on ANH Auth if not found, or prompt Google SSO
-        try {
-          userCred = await createUserWithEmailAndPassword(anhAuth, cleanEmail, password);
-          await updateProfile(userCred.user, { displayName: cleanName });
-        } catch (createErr) {
-          if (createErr.code === "auth/email-already-in-use") {
-            throw new Error("Account exists in ANH Dashboard with a different password. Use 'Default ANH / Google SSO' or enter your ANH password.");
-          }
-          throw createErr;
-        }
-      } else {
-        throw signInErr;
-      }
-    }
+    // Sign up / sign in via DPGNotes Email/Password Auth (ANH Firebase disables Email/Password directly)
+    dpgUser = await authenticateWithDpgEmailPassword(cleanEmail, password, cleanName, true);
+    const matchedAnhUid = await resolveAnhUidByEmail(cleanEmail);
+    anhUser = {
+      uid: matchedAnhUid || `dpg_${dpgUser.uid}`,
+      email: cleanEmail,
+      displayName: cleanName,
+      isLocalFallback: !matchedAnhUid
+    };
   } else {
     // Use Default ANH Dashboard / Google SSO
-    userCred = await signInWithPopup(anhAuth, anhGoogleProvider);
-    const authedEmail = (userCred.user.email || "").toLowerCase();
+    const cred = await signInWithPopup(anhAuth, anhGoogleProvider);
+    const authedEmail = (cred.user.email || "").toLowerCase();
     if (authedEmail !== cleanEmail) {
       await signOut(anhAuth);
       throw new Error(`Email mismatch! ANH Dashboard account (${authedEmail}) must match entered Email (${cleanEmail}).`);
     }
+    anhUser = cred.user;
   }
 
-  const anhUser = userCred.user;
-
-  // Launch ANH Dashboard SSO popup for 2FA verification (non-blocking if user already authenticated via popup, or explicit 2FA check)
   let ssoResult = { verified: true, method: "firebase_auth" };
   try {
-    const popupRes = await launchAnhSsoVerification({ email: cleanEmail, name: cleanName });
+    const popupRes = await launchAnhSsoVerification({ email: cleanEmail });
     if (popupRes.verified) ssoResult = popupRes;
   } catch (ssoErr) {
     console.warn("ANH SSO popup notice:", ssoErr.message);
   }
 
-  // Fetch ANH Dashboard user profile to verify Name/Email & check if DPGNotes is already linked
-  const userRef = doc(anhDb, "users", anhUser.uid);
-  const snap = await getDoc(userRef);
-  const existingAnhData = snap.exists() ? snap.data() : {};
+  let existingAnhData = {};
+  if (anhUser.uid && !anhUser.isLocalFallback) {
+    try {
+      const snap = await getDoc(doc(anhDb, "users", anhUser.uid));
+      if (snap.exists()) existingAnhData = snap.data();
+    } catch (_) {}
+  }
 
-  // Generate or preserve Unique ID for Sitemap Generator XML Project
   const existingSgId =
     existingAnhData?.linked_accounts?.sitemap_generator?.sg_unique_id ||
     existingAnhData?.sitemap_generator_profile?.uniqueId;
@@ -384,24 +419,18 @@ async function createOrLinkAccount({
 
   // Check if DPGNotes is already linked in ANH Dashboard
   const anhLinkedDpg = existingAnhData?.linked_accounts?.dpgnotes;
-  let dpgAutoConnected = false;
-  let dpgUid = null;
-  let dpgEmail = null;
+  let dpgAutoConnected = !!dpgUser;
+  let dpgUid = dpgUser ? dpgUser.uid : (anhLinkedDpg?.dpg_uid || null);
+  let dpgEmail = dpgUser ? cleanEmail : (anhLinkedDpg?.email || null);
 
-  if (anhLinkedDpg && (anhLinkedDpg.dpg_uid || anhLinkedDpg.email)) {
-    dpgAutoConnected = true;
-    dpgUid = anhLinkedDpg.dpg_uid || null;
-    dpgEmail = anhLinkedDpg.email || cleanEmail;
-  } else {
-    // Also check DPGNotes Firestore users collection by matching email
+  if (!dpgUid) {
     try {
       const dpgQ = query(collection(dpgDb, "users"), where("email", "==", cleanEmail));
       const dpgSnap = await getDocs(dpgQ);
       if (!dpgSnap.empty) {
-        const dpgDoc = dpgSnap.docs[0];
         dpgAutoConnected = true;
-        dpgUid = dpgDoc.id;
-        dpgEmail = dpgDoc.data().email || cleanEmail;
+        dpgUid = dpgSnap.docs[0].id;
+        dpgEmail = dpgSnap.docs[0].data().email || cleanEmail;
       }
     } catch (_) {}
   }
@@ -420,7 +449,7 @@ async function createOrLinkAccount({
     anh2faEnabled: true,
     anh2faVerified: !!ssoResult.verified,
     dpgnotes2faEnabled: !!enableDpg2fa,
-    dpgnotesConnected: dpgAutoConnected || !!enableDpg2fa,
+    dpgnotesConnected: dpgAutoConnected,
     dpgUid: dpgUid || "",
     dpgEmail: dpgEmail || cleanEmail,
     githubPagesUrl: "https://akshat-881236.github.io/SitemapGeneratorXml/",
@@ -428,44 +457,61 @@ async function createOrLinkAccount({
     updatedAt: nowIso
   };
 
-  // Get current local DB in exact format
   const currentLocalDb = window.SITEMAP_APP ? window.SITEMAP_APP.getDB() : loadLocalJson("sg_db_v1", {});
 
-  // Save user profiling data + exact DB format into ANH Dashboard users/{uid}
-  const existingProviders = Array.isArray(existingAnhData.auth_providers) ? existingAnhData.auth_providers : ["google"];
-  const nextProviders = Array.from(new Set([...existingProviders, "sitemap_generator"]));
+  if (!anhUser.isLocalFallback) {
+    const existingProviders = Array.isArray(existingAnhData.auth_providers) ? existingAnhData.auth_providers : ["google"];
+    const nextProviders = Array.from(new Set([...existingProviders, "sitemap_generator"]));
 
-  await setDoc(
-    userRef,
-    {
-      name: existingAnhData.name || cleanName,
-      email: existingAnhData.email || cleanEmail,
-      whatsapp: existingAnhData.whatsapp || cleanWhatsapp,
-      contact_number: cleanContact,
-      auth_providers: nextProviders,
-      linked_accounts: {
-        ...(existingAnhData.linked_accounts || {}),
-        sitemap_generator: {
+    await setDoc(
+      doc(anhDb, "users", anhUser.uid),
+      {
+        name: existingAnhData.name || cleanName,
+        email: existingAnhData.email || cleanEmail,
+        whatsapp: existingAnhData.whatsapp || cleanWhatsapp,
+        contact_number: cleanContact,
+        auth_providers: nextProviders,
+        linked_accounts: {
+          ...(existingAnhData.linked_accounts || {}),
+          sitemap_generator: {
+            linked: true,
+            sg_unique_id: sgUniqueId,
+            username: cleanName,
+            email: cleanEmail,
+            contact_number: cleanContact,
+            whatsapp_number: cleanWhatsapp,
+            anh_2fa_enabled: true,
+            dpgnotes_2fa_enabled: !!enableDpg2fa,
+            dpgnotes_connected: dpgAutoConnected,
+            dpg_uid: dpgUid || "",
+            linked_at: nowIso,
+            updated_at: nowIso
+          }
+        },
+        sitemap_generator_profile: sgProfile,
+        sitemap_generator_db: currentLocalDb,
+        updated_at: nowIso
+      },
+      { merge: true }
+    ).catch((err) => console.warn("ANH profile write warning:", err.message));
+  }
+
+  // Also record link on DPGNotes user doc if DPGNotes UID exists
+  if (dpgUid && dpgAuth.currentUser?.uid === dpgUid) {
+    await setDoc(
+      doc(dpgDb, "users", dpgUid),
+      {
+        linkedSitemapGenerator: {
           linked: true,
-          sg_unique_id: sgUniqueId,
-          username: cleanName,
+          sgUniqueId,
           email: cleanEmail,
-          contact_number: cleanContact,
-          whatsapp_number: cleanWhatsapp,
-          anh_2fa_enabled: true,
-          dpgnotes_2fa_enabled: !!enableDpg2fa,
-          dpgnotes_connected: dpgAutoConnected,
-          dpg_uid: dpgUid || "",
-          linked_at: nowIso,
-          updated_at: nowIso
+          anhUid: anhUser.uid,
+          linkedAt: nowIso
         }
       },
-      sitemap_generator_profile: sgProfile,
-      sitemap_generator_db: currentLocalDb,
-      updated_at: nowIso
-    },
-    { merge: true }
-  );
+      { merge: true }
+    ).catch(() => {});
+  }
 
   cloudState.anhUser = anhUser;
   cloudState.anhProfile = existingAnhData;
@@ -473,13 +519,13 @@ async function createOrLinkAccount({
   cloudState.anh2faVerified = true;
   cloudState.dpgConnected = dpgAutoConnected;
   cloudState.dpgUid = dpgUid;
-  cloudState.dpgEmail = dpgEmail;
-  cloudState.syncStatus = "synced";
+  cloudState.dpgEmail = dpgEmail || cleanEmail;
+  cloudState.syncStatus = anhUser.isLocalFallback ? "local" : "synced";
 
   saveLocalJson(LOCAL_PROFILE_KEY, sgProfile);
   await idbSet("sg_cloud_profile_v1", sgProfile);
 
-  if (dpgAutoConnected || enableDpg2fa) {
+  if (dpgAutoConnected && dpgUid) {
     startDpgRealtimeSitemapSync({ dpgUid, email: dpgEmail || cleanEmail });
   }
 
@@ -494,69 +540,151 @@ async function signInWithAnhGoogle() {
 }
 
 async function signInWithAnhEmail(email, password) {
-  const cred = await signInWithEmailAndPassword(anhAuth, String(email).trim().toLowerCase(), password);
-  await hydrateFromAnhUser(cred.user);
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!cleanEmail || !password) throw new Error("Email and Password are required.");
+
+  // Authenticate via DPGNotes Firebase Auth (since ANH Firebase Auth disables Email/Password)
+  const dpgUser = await authenticateWithDpgEmailPassword(cleanEmail, password, "", false);
+  const matchedAnhUid = await resolveAnhUidByEmail(cleanEmail);
+
+  const syntheticUser = {
+    uid: matchedAnhUid || `dpg_${dpgUser.uid}`,
+    email: cleanEmail,
+    displayName: dpgUser.displayName || cleanEmail.split("@")[0],
+    isLocalFallback: !matchedAnhUid
+  };
+
+  await hydrateFromAnhUser(syntheticUser, dpgUser.uid);
   return cloudState.sgProfile;
 }
 
-async function hydrateFromAnhUser(user) {
+async function hydrateFromAnhUser(user, knownDpgUid = null) {
   if (!user) return;
   cloudState.anhUser = user;
-  try {
-    const snap = await getDoc(doc(anhDb, "users", user.uid));
-    if (snap.exists()) {
-      const data = snap.data();
-      cloudState.anhProfile = data;
-      const sgProf = data.sitemap_generator_profile || null;
-      if (sgProf) {
-        cloudState.sgProfile = sgProf;
-        saveLocalJson(LOCAL_PROFILE_KEY, sgProf);
-        await idbSet("sg_cloud_profile_v1", sgProf);
-      } else {
-        // Auto-create minimal profile link if user already has ANH account
-        const autoProfile = {
-          uniqueId: generateSgUniqueId(user.uid),
-          username: data.name || data.full_name || user.displayName || user.email.split("@")[0],
-          email: (data.email || user.email || "").toLowerCase(),
-          contactNumber: data.contact_number || data.whatsapp || "",
-          whatsappNumber: data.whatsapp || "",
-          anhUid: user.uid,
-          anh2faEnabled: true,
-          anh2faVerified: true,
-          dpgnotes2faEnabled: !!(data.linked_accounts && data.linked_accounts.dpgnotes),
-          dpgnotesConnected: !!(data.linked_accounts && data.linked_accounts.dpgnotes),
-          dpgUid: data.linked_accounts?.dpgnotes?.dpg_uid || "",
-          updatedAt: new Date().toISOString()
-        };
-        cloudState.sgProfile = autoProfile;
-        saveLocalJson(LOCAL_PROFILE_KEY, autoProfile);
-      }
+  const cleanEmail = (user.email || "").toLowerCase();
 
-      // Restore cloud sitemap_generator_db if local is empty
-      if (data.sitemap_generator_db && Array.isArray(data.sitemap_generator_db.folders)) {
-        const localDb = window.SITEMAP_APP ? window.SITEMAP_APP.getDB() : null;
-        if (!localDb || !localDb.folders || localDb.folders.length === 0) {
-          if (window.SITEMAP_APP && typeof window.SITEMAP_APP.importFromJSON === "function") {
-            window.SITEMAP_APP.importFromJSON(data.sitemap_generator_db);
-          }
-        }
-      }
-
-      // Auto-connect DPGNotes if linked in ANH Dashboard
-      const linkedDpg = data.linked_accounts?.dpgnotes;
-      if (linkedDpg && (linkedDpg.dpg_uid || linkedDpg.email)) {
-        cloudState.dpgConnected = true;
-        cloudState.dpgUid = linkedDpg.dpg_uid || null;
-        cloudState.dpgEmail = linkedDpg.email || user.email;
-        startDpgRealtimeSitemapSync({ dpgUid: cloudState.dpgUid, email: cloudState.dpgEmail });
-      }
-      cloudState.anh2faVerified = true;
-      cloudState.syncStatus = "synced";
+  let data = {};
+  if (!user.isLocalFallback) {
+    try {
+      const snap = await getDoc(doc(anhDb, "users", user.uid));
+      if (snap.exists()) data = snap.data();
+    } catch (err) {
+      console.warn("hydrateFromAnhUser read warning:", err.message);
     }
-  } catch (err) {
-    console.warn("hydrateFromAnhUser error:", err);
   }
+
+  cloudState.anhProfile = data;
+  const sgProf = data.sitemap_generator_profile || null;
+  if (sgProf) {
+    cloudState.sgProfile = sgProf;
+    saveLocalJson(LOCAL_PROFILE_KEY, sgProf);
+    await idbSet("sg_cloud_profile_v1", sgProf);
+  } else {
+    const autoProfile = {
+      uniqueId: generateSgUniqueId(user.uid),
+      username: data.name || data.full_name || user.displayName || cleanEmail.split("@")[0],
+      email: cleanEmail,
+      contactNumber: data.contact_number || data.whatsapp || "",
+      whatsappNumber: data.whatsapp || "",
+      anhUid: user.uid,
+      anh2faEnabled: true,
+      anh2faVerified: true,
+      dpgnotes2faEnabled: !!(data.linked_accounts?.dpgnotes || knownDpgUid),
+      dpgnotesConnected: !!(data.linked_accounts?.dpgnotes || knownDpgUid),
+      dpgUid: knownDpgUid || data.linked_accounts?.dpgnotes?.dpg_uid || "",
+      updatedAt: new Date().toISOString()
+    };
+    cloudState.sgProfile = autoProfile;
+    saveLocalJson(LOCAL_PROFILE_KEY, autoProfile);
+  }
+
+  if (data.sitemap_generator_db && Array.isArray(data.sitemap_generator_db.folders)) {
+    const localDb = window.SITEMAP_APP ? window.SITEMAP_APP.getDB() : null;
+    if (!localDb || !localDb.folders || localDb.folders.length === 0) {
+      if (window.SITEMAP_APP && typeof window.SITEMAP_APP.importFromJSON === "function") {
+        window.SITEMAP_APP.importFromJSON(data.sitemap_generator_db);
+      }
+    }
+  }
+
+  // Auto-connect DPGNotes if linked in ANH Dashboard or signed in via DPGNotes
+  const linkedDpg = data.linked_accounts?.dpgnotes;
+  let resolvedDpgUid = knownDpgUid || linkedDpg?.dpg_uid || null;
+  let resolvedDpgEmail = linkedDpg?.email || cleanEmail;
+
+  if (!resolvedDpgUid && cleanEmail) {
+    try {
+      const q = query(collection(dpgDb, "users"), where("email", "==", cleanEmail));
+      const dpgSnap = await getDocs(q);
+      if (!dpgSnap.empty) {
+        resolvedDpgUid = dpgSnap.docs[0].id;
+        resolvedDpgEmail = dpgSnap.docs[0].data().email || cleanEmail;
+      }
+    } catch (_) {}
+  }
+
+  if (resolvedDpgUid && norm(resolvedDpgEmail) === cleanEmail) {
+    cloudState.dpgConnected = true;
+    cloudState.dpgUid = resolvedDpgUid;
+    cloudState.dpgEmail = resolvedDpgEmail;
+    startDpgRealtimeSitemapSync({ dpgUid: resolvedDpgUid, email: resolvedDpgEmail });
+  }
+
+  cloudState.anh2faVerified = true;
+  cloudState.syncStatus = user.isLocalFallback ? "local" : "synced";
   notifyUI();
+}
+
+async function unlinkConnection(target = "all") {
+  // target: 'dpgnotes' | 'anh' | 'all'
+  const anhUid = cloudState.anhUser?.uid;
+  const dpgUid = cloudState.dpgUid;
+
+  if (target === "dpgnotes" || target === "all") {
+    stopDpgRealtimeSitemapSync();
+    // Clear DPGNotes live folders
+    ["dpg_realtime_pdfs", "dpg_realtime_quizzes", "dpg_realtime_assignments", "dpg_realtime_practicals"].forEach((fid) => {
+      if (window.SITEMAP_APP?.removeExternalFolder) window.SITEMAP_APP.removeExternalFolder(fid);
+    });
+    cloudState.dpgConnected = false;
+    cloudState.dpgUid = null;
+    cloudState.dpg2faVerified = false;
+    if (anhUid && !cloudState.anhUser?.isLocalFallback) {
+      await updateDoc(doc(anhDb, "users", anhUid), {
+        "linked_accounts.sitemap_generator.dpgnotes_connected": false,
+        "linked_accounts.sitemap_generator.dpgnotes_2fa_enabled": false,
+        "linked_accounts.sitemap_generator.dpg_uid": "",
+        "sitemap_generator_profile.dpgnotesConnected": false,
+        "sitemap_generator_profile.dpgUid": ""
+      }).catch(() => {});
+    }
+    if (dpgUid && dpgAuth.currentUser?.uid === dpgUid) {
+      await updateDoc(doc(dpgDb, "users", dpgUid), {
+        linkedSitemapGenerator: deleteField()
+      }).catch(() => {});
+    }
+    if (target === "dpgnotes") {
+      if (cloudState.sgProfile) {
+        cloudState.sgProfile.dpgnotesConnected = false;
+        cloudState.sgProfile.dpgUid = "";
+        saveLocalJson(LOCAL_PROFILE_KEY, cloudState.sgProfile);
+      }
+      notifyUI();
+      toast("DPGNotes unlinked from Sitemap Generator.", "success");
+      return;
+    }
+  }
+
+  if (target === "anh" || target === "all") {
+    if (anhUid && !cloudState.anhUser?.isLocalFallback) {
+      await updateDoc(doc(anhDb, "users", anhUid), {
+        "linked_accounts.sitemap_generator": deleteField(),
+        sitemap_generator_profile: deleteField()
+      }).catch(() => {});
+    }
+    await signOutAll();
+    toast("ANH Dashboard connection unlinked.", "success");
+  }
 }
 
 async function signOutAll() {
@@ -577,18 +705,21 @@ async function signOutAll() {
 }
 
 /* =========================================================
-   7. DPGNotes 2FA Connect + Real-Time Academic Sitemap Sync
+   7. DPGNotes 2FA Connect + Real-Time User-Only Contributed Sitemap Sync
    ========================================================= */
 async function connectDpgNotesAccount(email, password) {
-  const cleanEmail = String(email || cloudState.sgProfile?.email || "").trim().toLowerCase();
+  const cleanEmail = norm(email || cloudState.sgProfile?.email || cloudState.anhUser?.email);
+  const sgEmail = norm(cloudState.sgProfile?.email || cloudState.anhUser?.email || cleanEmail);
   if (!cleanEmail) throw new Error("Email required to connect DPGNotes.");
+  if (sgEmail && cleanEmail !== sgEmail) {
+    throw new Error(`Email mismatch! DPGNotes Email (${cleanEmail}) must match your ANH / Sitemap Generator Email (${sgEmail}).`);
+  }
 
   let dpgUid = null;
   if (password) {
     const cred = await signInWithEmailAndPassword(dpgAuth, cleanEmail, password);
     dpgUid = cred.user.uid;
   } else {
-    // Match by email in DPGNotes Firestore users
     const q = query(collection(dpgDb, "users"), where("email", "==", cleanEmail));
     const snap = await getDocs(q);
     if (snap.empty) {
@@ -602,7 +733,7 @@ async function connectDpgNotesAccount(email, password) {
   cloudState.dpgEmail = cleanEmail;
   cloudState.dpg2faVerified = true;
 
-  if (cloudState.anhUser) {
+  if (cloudState.anhUser && !cloudState.anhUser.isLocalFallback) {
     await setDoc(
       doc(anhDb, "users", cloudState.anhUser.uid),
       {
@@ -620,7 +751,7 @@ async function connectDpgNotesAccount(email, password) {
 
   startDpgRealtimeSitemapSync({ dpgUid, email: cleanEmail });
   notifyUI();
-  toast("DPGNotes connected! Real-time Academic Sitemap enabled.", "success");
+  toast("DPGNotes connected! Syncing only your contributed resources.", "success");
 }
 
 function stopDpgRealtimeSitemapSync() {
@@ -639,15 +770,30 @@ function upsertDynamicFolder(folderId, folderName, urlsList) {
 
 function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
   stopDpgRealtimeSitemapSync();
+  const targetUid = String(dpgUid || "").trim();
+  const targetEmail = norm(email || cloudState.sgProfile?.email || cloudState.anhUser?.email);
+  if (!targetUid && !targetEmail) return;
+
   cloudState.realtimeStats.active = true;
 
-  // 1) PDF Resources (documents collection)
+  // Ensure all 4 category folders exist (even if empty when user has 0 contributions)
+  upsertDynamicFolder("dpg_realtime_pdfs", "DPGNotes — PDF Resources (Live)", []);
+  upsertDynamicFolder("dpg_realtime_quizzes", "DPGNotes — Quizzes (Live)", []);
+  upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", []);
+  upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", []);
+
+  // 1) PDF Resources contributed ONLY by this user
   const unsubDocs = onSnapshot(
     collection(dpgDb, "documents"),
     (snap) => {
       const pdfUrls = [];
       snap.forEach((d) => {
         const data = d.data();
+        const docUid = String(data.uid || data.uploaderUid || data.userId || "").trim();
+        const docEmail = norm(data.uploaderEmail || data.email || "");
+        const isOwner = (targetUid && docUid === targetUid) || (targetEmail && docEmail === targetEmail);
+        if (!isOwner) return;
+
         const docId = data.documentId || d.id;
         if (!docId) return;
         pdfUrls.push({
@@ -671,13 +817,18 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
     (err) => console.warn("DPG PDFs snapshot error:", err)
   );
 
-  // 2) Quizzes (quizDirectory collection)
+  // 2) Quizzes owned ONLY by this user
   const unsubQuizzes = onSnapshot(
     collection(dpgDb, "quizDirectory"),
     (snap) => {
       const quizUrls = [];
       snap.forEach((d) => {
         const data = d.data();
+        const ownerUid = String(data.ownerUid || data.uid || "").trim();
+        const ownerEmail = norm(data.ownerEmail || data.email || "");
+        const isOwner = (targetUid && ownerUid === targetUid) || (targetEmail && ownerEmail === targetEmail);
+        if (!isOwner) return;
+
         const qzId = data.quizId || d.id;
         if (!qzId) return;
         quizUrls.push({
@@ -701,7 +852,7 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
     (err) => console.warn("DPG Quizzes snapshot error:", err)
   );
 
-  // 3) Assignment & Practical Solutions (collectionGroup('solutions'))
+  // 3) Assignment & Practical Solutions contributed ONLY by this user
   const unsubSolutions = onSnapshot(
     collectionGroup(dpgDb, "solutions"),
     (snap) => {
@@ -709,6 +860,12 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
       const pracUrls = [];
       snap.forEach((d) => {
         const data = d.data();
+        const parentContribUid = d.ref.parent?.parent?.id || "";
+        const contribUid = String(data.contributorUid || data.uid || parentContribUid || "").trim();
+        const contribEmail = norm(data.contributorEmail || data.uploaderEmail || "");
+        const isOwner = (targetUid && contribUid === targetUid) || (targetEmail && contribEmail === targetEmail);
+        if (!isOwner) return;
+
         const solId = data.id || d.id;
         const path = d.ref.path;
         const isPractical = path.includes("practical_solutions") || (solId && solId.startsWith("prac_"));
@@ -746,12 +903,69 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
 }
 
 /* =========================================================
-   8. Auth State Listener & Init
+   8. Gemini AI Intelligence (via DPGNotes Render Backend GEMINI_API_KEY)
+   ========================================================= */
+async function callDpgGeminiAI(promptText, contextObj = {}) {
+  const endpoints = [
+    { url: `${DPGNOTES_API_BASE}/api/ai/chat`, body: { prompt: promptText, question: promptText, context: contextObj } },
+    { url: `${DPGNOTES_API_BASE}/api/py/ai-chat`, body: { prompt: promptText, systemContext: JSON.stringify(contextObj) } }
+  ];
+  let lastErr = null;
+  for (const ep of endpoints) {
+    try {
+      const res = await fetch(ep.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ep.body)
+      });
+      if (!res.ok) {
+        lastErr = new Error(`AI backend returned HTTP ${res.status}`);
+        continue;
+      }
+      const data = await res.json().catch(() => ({}));
+      const answer = data.answer || data.response || data.reply || data.text || data.result;
+      if (answer) return String(answer);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error("Could not reach DPGNotes Gemini AI backend on Render.");
+}
+
+async function generateSitemapWithAI(sitePrompt) {
+  const prompt = `You are an expert SEO & XML Sitemap Architect. Based on this website description: "${sitePrompt}", generate a JSON array of 6 to 12 recommended sitemap URLs.
+Return ONLY valid JSON (no markdown fences) in this exact format:
+[{"loc":"https://example.com/","title":"Home","changefreq":"daily","priority":"1.0","description":"Main landing page","tags":["home"]}]`;
+
+  const raw = await callDpgGeminiAI(prompt, { task: "generate_sitemap", sitePrompt });
+  const jsonMatch = raw.match(/\[[\s\S]*\]/);
+  if (!jsonMatch) throw new Error("AI did not return a valid URL array.");
+  const parsed = JSON.parse(jsonMatch[0]);
+  if (!Array.isArray(parsed) || !parsed.length) throw new Error("AI returned an empty sitemap.");
+  return parsed;
+}
+
+async function analyzeSitemapWithAI(dbSnapshot) {
+  const summary = {
+    meta: dbSnapshot.meta,
+    folderCount: (dbSnapshot.folders || []).length,
+    folders: (dbSnapshot.folders || []).map((f) => ({
+      name: f.name,
+      urlCount: (f.urls || []).length,
+      sampleUrls: (f.urls || []).slice(0, 10).map((u) => ({ loc: u.loc, priority: u.priority, changefreq: u.changefreq, lastmod: u.lastmod }))
+    }))
+  };
+  const prompt = `Analyze this XML Sitemap & SEO structure for crawlability, priority distribution, duplicate risks, metadata completeness, and actionable improvements. Keep the response structured with clear bullet points.\n\nData:\n${JSON.stringify(summary)}`;
+  return await callDpgGeminiAI(prompt, { task: "analyze_sitemap" });
+}
+
+/* =========================================================
+   9. Auth State Listener & Init
    ========================================================= */
 onAuthStateChanged(anhAuth, async (user) => {
   if (user) {
     await hydrateFromAnhUser(user);
-  } else {
+  } else if (!dpgAuth.currentUser) {
     cloudState.anhUser = null;
     cloudState.syncStatus = "local";
     notifyUI();
@@ -769,9 +983,11 @@ window.SG_CLOUD = {
   signInWithAnhGoogle,
   signInWithAnhEmail,
   signOutAll,
+  unlinkConnection,
   launchAnhSsoVerification,
-  openAnhDashboardInjector,
   connectDpgNotesAccount,
   startDpgRealtimeSitemapSync,
-  stopDpgRealtimeSitemapSync
+  stopDpgRealtimeSitemapSync,
+  generateSitemapWithAI,
+  analyzeSitemapWithAI
 };

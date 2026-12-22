@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Akshat Prasad - Sitemap &amp; URL Governance</title>
-<meta name="description" content="Enterprise Sitemap Generator XML &amp; URL Governance Dashboard — IndexedDB, ANH Dashboard Cloud Sync &amp; DPGNotes Real-Time Academic Sitemaps" />
+<meta name="description" content="URL &amp; Sitemap Studio — IndexedDB, ANH Dashboard Cloud Sync &amp; DPGNotes Real-Time Academic Sitemaps" />
 <meta name="author" content="Akshat Prasad" />
 <meta name="creator" content="Akshat Prasad" />
 <meta name="publisher" content="Akshat Prasad" />
@@ -62,8 +62,8 @@
   --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   --radius: 12px;
   --max-width: 1380px;
-  --header-height: 70px;
-  --sidebar-width: 268px;
+  --header-height: 66px;
+  --sidebar-width: 264px;
 }
 
 [data-theme="dark"] {
@@ -147,6 +147,10 @@ a:hover { text-decoration: underline; }
   gap: 14px;
   align-items: start;
 }
+/* Root-cause fix: when sidebar is collapsed on desktop, remove sidebar track cleanly */
+.app.sidebar-collapsed {
+  grid-template-columns: 1fr 330px;
+}
 
 /* Header */
 .header {
@@ -162,10 +166,10 @@ a:hover { text-decoration: underline; }
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .logo {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 10px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   display: flex;
@@ -176,8 +180,9 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
   flex-shrink: 0;
 }
-.h1 { font-size: 17px; font-weight: 700; color: var(--text-strong); letter-spacing: -0.01em; }
-.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.h1 { font-size: 16.5px; font-weight: 700; color: var(--text-strong); letter-spacing: -0.01em; margin: 0; }
+.subtitle { font-size: 11.5px; color: var(--muted); margin: 0; }
+.controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
 /* Buttons */
 .btn {
@@ -198,8 +203,9 @@ a:hover { text-decoration: underline; }
   white-space: normal;
   text-align: center;
   max-width: 100%;
+  text-decoration: none;
 }
-.btn:hover { background: var(--btn-hover); border-color: var(--accent); }
+.btn:hover { background: var(--btn-hover); border-color: var(--accent); text-decoration: none; }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn.primary {
@@ -219,10 +225,9 @@ a:hover { text-decoration: underline; }
   color: var(--success);
   border-color: var(--success);
 }
-.btn.ghost {
-  background: transparent;
-  color: var(--text);
-  border: 1px dashed var(--border);
+.btn.icon-btn {
+  padding: 8px 10px;
+  min-width: 36px;
 }
 
 .icon { font-size: 16px; color: inherit; }
@@ -237,23 +242,33 @@ a:hover { text-decoration: underline; }
 }
 .sidebar {
   padding: 14px;
-  height: calc(100vh - 118px);
+  height: calc(100vh - 114px);
   position: sticky;
   top: 14px;
   overflow-y: auto;
   width: var(--sidebar-width);
 }
-.sidebar.hidden { display: none !important; }
+.sidebar-mobile-close { display: none; }
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(2px);
+  z-index: 9997;
+}
+.sidebar-backdrop.open { display: block; }
 
 .main {
   padding: 18px 20px;
-  min-height: calc(100vh - 118px);
+  min-height: calc(100vh - 114px);
   overflow-x: hidden;
+  min-width: 0;
 }
 
 .right {
   padding: 14px;
-  height: calc(100vh - 118px);
+  height: calc(100vh - 114px);
   position: sticky;
   top: 14px;
   overflow-y: auto;
@@ -275,15 +290,18 @@ a:hover { text-decoration: underline; }
   border: 1px solid transparent;
   transition: all 0.15s ease;
 }
-.tab:hover {
-  background: var(--panel-elevated);
-  color: var(--text-strong);
-}
+.tab:hover { background: var(--panel-elevated); color: var(--text-strong); }
 .tab.active {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
   border-color: rgba(59, 130, 246, 0.25);
+}
+
+/* Desktop hides mobile-only Quick Action tab & sidebar toggle */
+@media (min-width: 961px) {
+  #sidebarToggle { display: none !important; }
+  .tab[data-route="quick-actions"] { display: none !important; }
 }
 
 /* Form Elements */
@@ -299,10 +317,7 @@ a:hover { text-decoration: underline; }
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .input::placeholder, textarea::placeholder { color: var(--input-placeholder); }
-select option {
-  background: var(--panel);
-  color: var(--text);
-}
+select option { background: var(--panel); color: var(--text); }
 textarea { min-height: 84px; resize: vertical; }
 .input:focus, textarea:focus, select:focus, .btn:focus-visible, .tab:focus-visible {
   outline: 2px solid var(--accent);
@@ -318,12 +333,12 @@ textarea { min-height: 84px; resize: vertical; }
   margin-bottom: 14px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
 }
 .section-title strong { font-size: 16px; color: var(--text-strong); }
 .grid { display: grid; gap: 12px; }
 .columns-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.row { display: flex; gap: 8px; align-items: center; }
 
 .list {
   background: var(--card-bg);
@@ -339,7 +354,7 @@ textarea { min-height: 84px; resize: vertical; }
 }
 .stat-num { font-size: 24px; font-weight: 800; color: var(--text-strong); line-height: 1.2; }
 
-.folder-item {
+.folder-item, .url-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -350,26 +365,14 @@ textarea { min-height: 84px; resize: vertical; }
   background: var(--panel);
   margin-bottom: 8px;
 }
-.folder-item .meta { font-size: 12px; color: var(--muted); }
-
-.url-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--panel);
-  margin-bottom: 8px;
-}
-.url-row .left { flex: 1; display: flex; gap: 10px; align-items: center; min-width: 0; }
-.url-row .left > div { min-width: 0; }
-.url-row .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
+.url-row .left { flex: 1; display: flex; gap: 10px; align-items: center; min-width: 0; overflow: hidden; }
+.url-row .left > div { min-width: 0; flex: 1; }
+.url-row .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.url-row .toolbar { flex-shrink: 0; }
 
 .logo-thumb {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 8px;
   object-fit: cover;
   background: var(--glass);
@@ -413,7 +416,7 @@ textarea { min-height: 84px; resize: vertical; }
   padding: 8px;
 }
 
-/* XML Preview */
+/* XML / Code Preview */
 .xml-preview {
   background: #050a18;
   color: #dbeafe;
@@ -426,6 +429,17 @@ textarea { min-height: 84px; resize: vertical; }
   border: 1px solid var(--border);
   white-space: pre;
 }
+.ai-report {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  max-height: 360px;
+  overflow-y: auto;
+}
 
 /* Toasts */
 .toast-wrap {
@@ -435,7 +449,7 @@ textarea { min-height: 84px; resize: vertical; }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 10000;
+  z-index: 10020;
 }
 .toast {
   padding: 11px 14px;
@@ -454,13 +468,13 @@ textarea { min-height: 84px; resize: vertical; }
 .toast.error { background: #b91c1c; }
 .toast.warn { background: #b45309; }
 
-/* Modal */
+/* Modals */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(2, 6, 23, 0.72);
   backdrop-filter: blur(4px);
-  z-index: 9999;
+  z-index: 10010;
   display: none;
   align-items: center;
   justify-content: center;
@@ -507,68 +521,65 @@ textarea { min-height: 84px; resize: vertical; }
   accent-color: var(--accent);
 }
 
-/* Swipe handle */
-#swipeHandle {
-  position: fixed;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 9998;
-  width: 20px;
-  height: 80px;
-  border-radius: 0 8px 8px 0;
-  background: var(--panel-elevated);
-  border: 1px solid var(--border);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--text);
-}
-#swipeHandle.visible { display: flex; }
-
-/* Responsive */
+/* Tablet & Phone Media Responsiveness (<= 960px) */
 @media (max-width: 1180px) {
   .app { grid-template-columns: var(--sidebar-width) 1fr; }
   .right { display: none; }
+  .tab[data-route="quick-actions"] { display: flex !important; }
 }
-@media (max-width: 860px) {
+
+@media (max-width: 960px) {
   .app { grid-template-columns: 1fr; padding: 10px; }
-  .columns-2, .columns-3 { grid-template-columns: 1fr; }
+  .columns-2, .columns-3 { grid-template-columns: 1fr !important; }
+  .header { padding: 8px 12px; }
+  .controls .btn-label { display: none; }
+  .controls .btn { padding: 8px 10px; }
   .sidebar {
     position: fixed;
     left: 0;
     top: 0;
     height: 100vh;
     z-index: 9998;
-    border-radius: 0 12px 12px 0;
+    border-radius: 0 14px 14px 0;
+    transform: translateX(-106%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   }
-  .sidebar.hidden { display: none !important; }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-mobile-close { display: inline-flex; }
+}
+
+@media (max-width: 768px) {
+  .subtitle { display: none; }
 }
 </style>
 </head>
 <body>
-<div id="swipeHandle" aria-hidden="true"><i class="bi bi-chevron-right"></i></div>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
 <div class="app" id="app" role="application" aria-label="Sitemap Governance System">
   <!-- Header -->
   <header class="header" id="headerBar">
     <div class="brand" id="brandArea">
-      <button class="btn" id="sidebarToggle" aria-label="Toggle sidebar"><i class="bi bi-list"></i></button>
+      <button class="btn icon-btn" id="sidebarToggle" aria-label="Toggle navigation menu" title="Menu"><i class="bi bi-list"></i></button>
       <div class="logo" aria-hidden="true">
-        <img src="https://akshat-881236.github.io/SitemapGeneratorXml/Assets/icon-192.png" alt="Logo" style="width:32px;height:32px;border-radius:6px;object-fit:cover" />
+        <img src="https://akshat-881236.github.io/SitemapGeneratorXml/Assets/icon-192.png" alt="Logo" style="width:30px;height:30px;border-radius:6px;object-fit:cover" />
       </div>
       <div id="titleBlock">
         <div class="h1">Sitemap Governance</div>
-        <div class="small">Enterprise URL &amp; Sitemap Manager — IndexedDB + ANH Cloud Sync</div>
+        <p class="subtitle">URL &amp; Sitemap Studio</p>
       </div>
     </div>
     <div class="controls" id="topControls">
-      <span class="badge" id="syncStatusBadge"><i class="bi bi-hdd"></i> IndexedDB Local</span>
-      <span class="small" id="routeHint" style="font-weight:600;color:var(--text)">Dashboard</span>
-      <button class="btn" id="themeToggle" title="Cycle Theme"><i class="bi bi-circle-half"></i> Theme</button>
-      <button class="btn" id="helpBtn" title="Keyboard Shortcuts"><i class="bi bi-question-circle"></i></button>
-      <button class="btn primary" id="accountBtn" title="Account &amp; Cloud Sync"><i class="bi bi-person-circle"></i> <span id="accountBtnLabel">Create Account / Sign In</span></button>
+      <button class="btn" id="themeToggle" title="Themes" aria-label="Themes">
+        <i class="bi bi-circle-half"></i><span class="btn-label">Themes</span>
+      </button>
+      <button class="btn" id="helpBtn" title="Help &amp; Shortcuts" aria-label="Help">
+        <i class="bi bi-question-circle"></i>
+      </button>
+      <button class="btn primary" id="accountBtn" title="Accounts" aria-label="Accounts">
+        <i class="bi bi-person-circle"></i><span class="btn-label" id="accountBtnLabel">Accounts</span>
+      </button>
     </div>
   </header>
 
@@ -580,7 +591,7 @@ textarea { min-height: 84px; resize: vertical; }
           <div style="font-weight:700;color:var(--text-strong)">Navigation</div>
           <span class="badge" id="platformBadge">Desktop</span>
         </div>
-        <div class="small" id="dbVersionLabel">Schema v1</div>
+        <button class="btn icon-btn sidebar-mobile-close" id="sidebarCloseBtn" aria-label="Close navigation"><i class="bi bi-x-lg"></i></button>
       </div>
 
       <div class="tabs" id="navTabs" role="tablist" aria-orientation="vertical">
@@ -591,22 +602,22 @@ textarea { min-height: 84px; resize: vertical; }
         <div class="tab" data-route="meta" role="tab"><i class="bi bi-tags icon"></i> SEO &amp; Meta Manager</div>
         <div class="tab" data-route="authenticator" role="tab"><i class="bi bi-shield-check icon"></i> Authenticator App</div>
         <div class="tab" data-route="dev" role="tab"><i class="bi bi-tools icon"></i> Developer Tools</div>
+        <div class="tab" data-route="quick-actions" role="tab"><i class="bi bi-lightning-charge icon"></i> Quick Action</div>
       </div>
 
       <div class="rule"></div>
       <div style="display:flex;gap:8px;align-items:center">
-        <button class="btn" id="importBtn" style="flex:1" title="Import DB"><i class="bi bi-upload"></i> Import</button>
-        <button class="btn" id="exportBtn" style="flex:1" title="Export DB"><i class="bi bi-download"></i> Export</button>
+        <button class="btn" id="importBtn" style="flex:1" title="Import JSON DB"><i class="bi bi-upload"></i> Import</button>
+        <button class="btn" id="exportBtn" style="flex:1" title="Export JSON DB"><i class="bi bi-download"></i> Export</button>
       </div>
 
       <div class="rule"></div>
       <div class="small">
-        <strong style="color:var(--text)">Shortcuts &amp; Tips:</strong>
+        <strong style="color:var(--text)">Shortcuts:</strong>
         <ul style="padding-left:18px;margin:6px 0 0 0">
-          <li>Swipe from left edge on mobile</li>
-          <li>Ctrl+1..7 to switch tabs</li>
+          <li>Ctrl+1..7 switch tabs</li>
           <li>Ctrl+Z / Ctrl+Y Undo/Redo</li>
-          <li>IndexedDB saves offline automatically</li>
+          <li>IndexedDB auto-saves offline</li>
         </ul>
       </div>
     </div>
@@ -617,62 +628,8 @@ textarea { min-height: 84px; resize: vertical; }
     <div id="view"></div>
   </main>
 
-  <!-- Right Panel -->
-  <aside class="right" id="rightPanel">
-    <div class="section-title"><strong>Quick Actions</strong><span class="small">Tools &amp; Health</span></div>
-    <div class="grid">
-      <div>
-        <label class="small" for="globalSearch">Global Search</label>
-        <div style="display:flex;gap:6px;margin-top:5px">
-          <input id="globalSearch" class="input" placeholder="Search URLs, titles, tags..." aria-label="Global search" />
-          <button class="btn" id="searchBtn" aria-label="Search"><i class="bi bi-search"></i></button>
-        </div>
-      </div>
-      <div>
-        <label class="small">Filters</label>
-        <div style="display:flex;gap:6px;margin-top:5px">
-          <select id="filterFolder" class="input" aria-label="Filter folder"><option value="">All Folders</option></select>
-          <select id="filterType" class="input" aria-label="Filter network">
-            <option value="">All</option>
-            <option value="internal">Internal</option>
-            <option value="external">External</option>
-            <option value="third-party">Third-party</option>
-          </select>
-        </div>
-      </div>
-      <div>
-        <label class="small" for="themeSelect">Theme</label>
-        <div style="margin-top:5px">
-          <select id="themeSelect" class="input" aria-label="Theme select">
-            <option value="dark">Dark (Default)</option>
-            <option value="light">Light</option>
-            <option value="sepia">Sepia</option>
-            <option value="auto">Auto (System)</option>
-          </select>
-        </div>
-      </div>
-      <div>
-        <label class="small">System Health</label>
-        <div class="list" id="healthPanel" style="margin-top:5px">
-          <div id="healthContent" class="small">Loading...</div>
-        </div>
-      </div>
-      <div>
-        <label class="small">Undo / Redo</label>
-        <div style="display:flex;gap:8px;margin-top:5px">
-          <button class="btn" id="undoBtn" style="flex:1" title="Undo (Ctrl+Z)"><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
-          <button class="btn" id="redoBtn" style="flex:1" title="Redo (Ctrl+Y)"><i class="bi bi-arrow-clockwise"></i> Redo</button>
-        </div>
-      </div>
-    </div>
-    <div class="rule"></div>
-    <div>
-      <label class="small">Selected URL Preview</label>
-      <div id="previewPanel" class="list" style="margin-top:6px">
-        <div class="small">No URL selected</div>
-      </div>
-    </div>
-  </aside>
+  <!-- Right Panel (Desktop) -->
+  <aside class="right" id="rightPanel"></aside>
 
   <footer class="footer">
     Sitemap Governance • IndexedDB &amp; ANH Dashboard Firestore | <span id="countsLabel">0 folders • 0 URLs</span>
@@ -684,7 +641,7 @@ textarea { min-height: 84px; resize: vertical; }
   <div class="modal-card">
     <div class="modal-header">
       <div class="modal-title" id="accountModalTitle"><i class="bi bi-person-badge"></i> Sitemap Generator Account &amp; 2FA</div>
-      <button class="btn" id="closeAccountModal" aria-label="Close modal"><i class="bi bi-x-lg"></i></button>
+      <button class="btn icon-btn" id="closeAccountModal" aria-label="Close modal"><i class="bi bi-x-lg"></i></button>
     </div>
 
     <div style="display:flex;gap:8px;margin-bottom:14px">
@@ -692,7 +649,6 @@ textarea { min-height: 84px; resize: vertical; }
       <button class="btn" id="tabSignInAccBtn" style="flex:1">Sign In Existing</button>
     </div>
 
-    <!-- Create Account Form -->
     <form id="createAccountForm">
       <div class="form-group">
         <label class="form-label" for="accUsername">User Name *</label>
@@ -734,29 +690,28 @@ textarea { min-height: 84px; resize: vertical; }
           <input type="checkbox" id="accAnh2fa" checked disabled />
           <div>
             <div style="font-weight:600;font-size:13px;color:var(--text-strong)">ANH Dashboard <span class="badge accent">Compulsory</span></div>
-            <div class="small">Email must match ANH Dashboard Account Email. Launches ANH SSO verification &amp; syncs your profile with a Unique ID.</div>
+            <div class="small">Email must match ANH Dashboard Account Email. Syncs your profile with a Unique ID.</div>
           </div>
         </label>
         <label class="check-row">
           <input type="checkbox" id="accDpg2fa" checked />
           <div>
-            <div style="font-weight:600;font-size:13px;color:var(--text-strong)">DPGNotes <span class="badge warn">Optional for 2FA • Compulsory for Live Academic Sitemap</span></div>
-            <div class="small">Auto-connects if DPGNotes is already linked in ANH Dashboard. Enables real-time sitemaps for PDF Resources, Quizzes, Assignment &amp; Practical Solutions.</div>
+            <div style="font-weight:600;font-size:13px;color:var(--text-strong)">DPGNotes <span class="badge warn">Optional 2FA • Compulsory for Live Academic Sitemap</span></div>
+            <div class="small">Fetches only your contributed PDFs, Quizzes, Assignments &amp; Practicals in real time.</div>
           </div>
         </label>
       </div>
 
       <div id="createAccError" class="small" style="color:var(--danger);margin-bottom:10px;display:none"></div>
       <button type="submit" class="btn primary" id="submitCreateAccBtn" style="width:100%">
-        <i class="bi bi-shield-lock"></i> Create Account &amp; Launch ANH Dashboard SSO
+        <i class="bi bi-shield-lock"></i> Create Account &amp; Launch ANH SSO
       </button>
     </form>
 
-    <!-- Sign In Form -->
     <div id="signInAccountPanel" style="display:none">
       <div class="list" style="margin-bottom:12px">
         <div style="font-weight:600;margin-bottom:6px">Quick Sign In with ANH Dashboard</div>
-        <div class="small" style="margin-bottom:10px">Sign in with your linked ANH Dashboard Google or Email account to restore your Unique ID, Cloud DB, and DPGNotes Live Sitemap.</div>
+        <div class="small" style="margin-bottom:10px">Sign in with Google SSO or your DPGNotes / ANH Email &amp; Password.</div>
         <button type="button" class="btn primary" id="btnSignInAnhGoogle" style="width:100%">
           <i class="bi bi-google"></i> Continue with ANH Dashboard (Google SSO)
         </button>
@@ -768,31 +723,99 @@ textarea { min-height: 84px; resize: vertical; }
         </div>
         <div class="form-group">
           <label class="form-label" for="signInPass">Password</label>
-          <input id="signInPass" type="password" class="input" placeholder="Your ANH Dashboard password" required />
+          <input id="signInPass" type="password" class="input" placeholder="Your DPGNotes / ANH password" required />
         </div>
-        <button type="submit" class="btn" style="width:100%"><i class="bi bi-box-arrow-in-right"></i> Sign In with Email</button>
+        <div id="signInError" class="small" style="color:var(--danger);margin-bottom:10px;display:none"></div>
+        <button type="submit" class="btn" id="submitSignInEmailBtn" style="width:100%"><i class="bi bi-box-arrow-in-right"></i> Sign In with Email</button>
       </form>
     </div>
   </div>
 </div>
 
-<!-- Toast container -->
+<!-- Custom Universal Dialog Modal (Replaces alert / confirm / prompt) -->
+<div class="modal-backdrop" id="sgDialogModal" role="dialog" aria-modal="true" aria-labelledby="sgDialogTitle">
+  <div class="modal-card" style="max-width:460px">
+    <div class="modal-header">
+      <div class="modal-title" id="sgDialogTitle">Notice</div>
+      <button class="btn icon-btn" id="sgDialogClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div id="sgDialogBody" style="font-size:13.5px;color:var(--text);margin-bottom:14px;white-space:pre-wrap"></div>
+    <div id="sgDialogInputWrap" class="form-group" style="display:none">
+      <input id="sgDialogInput" class="input" />
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" id="sgDialogCancel">Cancel</button>
+      <button class="btn primary" id="sgDialogOk">OK</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toasts" aria-live="polite" aria-atomic="true"></div>
 <input type="file" id="importFile" accept="application/json" style="display:none" />
 
-<!-- Cloud Sync Module (IndexedDB + ANH Firestore + DPGNotes Real-Time) -->
 <script type="module" src="./sg-cloud-sync.js"></script>
 
 <script>
 (function(window, document){
   'use strict';
 
+  /* =========================================================
+     Custom Modal System (Zero native alert/confirm/prompt)
+     ========================================================= */
+  const SG_MODAL = {
+    open({ title = 'Notice', message = '', mode = 'alert', defaultValue = '', placeholder = '', okText = 'OK', cancelText = 'Cancel' }) {
+      return new Promise((resolve) => {
+        const backdrop = document.getElementById('sgDialogModal');
+        const titleEl = document.getElementById('sgDialogTitle');
+        const bodyEl = document.getElementById('sgDialogBody');
+        const inputWrap = document.getElementById('sgDialogInputWrap');
+        const inputEl = document.getElementById('sgDialogInput');
+        const okBtn = document.getElementById('sgDialogOk');
+        const cancelBtn = document.getElementById('sgDialogCancel');
+        const closeBtn = document.getElementById('sgDialogClose');
+
+        titleEl.textContent = title;
+        bodyEl.textContent = message;
+        okBtn.textContent = okText;
+        cancelBtn.textContent = cancelText;
+        cancelBtn.style.display = mode === 'alert' ? 'none' : 'inline-flex';
+        inputWrap.style.display = mode === 'prompt' ? 'block' : 'none';
+        inputEl.value = defaultValue || '';
+        inputEl.placeholder = placeholder || '';
+
+        const cleanup = (val) => {
+          backdrop.classList.remove('open');
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          closeBtn.onclick = null;
+          inputEl.onkeydown = null;
+          resolve(val);
+        };
+
+        okBtn.onclick = () => cleanup(mode === 'prompt' ? inputEl.value : true);
+        cancelBtn.onclick = () => cleanup(mode === 'prompt' ? null : false);
+        closeBtn.onclick = () => cleanup(mode === 'prompt' ? null : false);
+        inputEl.onkeydown = (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); cleanup(inputEl.value); }
+          if (e.key === 'Escape') { e.preventDefault(); cleanup(null); }
+        };
+
+        backdrop.classList.add('open');
+        if (mode === 'prompt') setTimeout(() => inputEl.focus(), 40);
+        else setTimeout(() => okBtn.focus(), 40);
+      });
+    },
+    alert: (title, message) => SG_MODAL.open({ title, message, mode: 'alert', okText: 'Got it' }),
+    confirm: (title, message, okText = 'Confirm') => SG_MODAL.open({ title, message, mode: 'confirm', okText }),
+    prompt: (title, message, defaultValue = '', placeholder = '') => SG_MODAL.open({ title, message, mode: 'prompt', defaultValue, placeholder })
+  };
+
   const SITEMAP_APP = (function(){
     const SCHEMA_VERSION = 1;
     const STORAGE_KEY = 'sg_db_v' + SCHEMA_VERSION;
     const THEME_KEY = 'sg_theme_pref';
     const MANUAL_SITEMAP_KEY = 'sg_manual_sitemap';
-    const UI_STATE_KEY = 'sg_ui_state_v1';
+    const ROBOTS_KEY = 'sg_robots_txt';
 
     const DEFAULT_DB = {
       meta: {
@@ -856,8 +879,7 @@ textarea { min-height: 84px; resize: vertical; }
         return n.toFixed(1);
       },
       validChangefreq(val){
-        const allowed = ['always','hourly','daily','weekly','monthly','yearly','never',''];
-        return allowed.includes(String(val).toLowerCase());
+        return ['always','hourly','daily','weekly','monthly','yearly','never',''].includes(String(val).toLowerCase());
       },
       validLoc(val){
         if(!val) return false;
@@ -881,91 +903,41 @@ textarea { min-height: 84px; resize: vertical; }
         return out;
       },
       buildSitemap(urls){
-        const header = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-        const body = urls.map(u => SITEMAP.buildUrlEntry(u)).join('');
-        return header + body + '</urlset>';
+        return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+          urls.map(u => SITEMAP.buildUrlEntry(u)).join('') + '</urlset>';
       },
       buildSitemapIndex(sitemaps){
-        const header = '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-        const body = sitemaps.map(s => {
-          let b = '  <sitemap>\n    <loc>' + SITEMAP.xmlEscape(s.loc) + '</loc>\n';
-          if(s.lastmod) b += '    <lastmod>' + SITEMAP.xmlEscape(s.lastmod) + '</lastmod>\n';
-          b += '  </sitemap>\n';
-          return b;
-        }).join('');
-        return header + body + '</sitemapindex>';
-      },
-      validateXMLString(xmlStr){
-        try{
-          const parser = new DOMParser();
-          const doc = parser.parseFromString(xmlStr, 'application/xml');
-          const err = doc.querySelector('parsererror');
-          return {ok: !err, error: err ? err.textContent : null};
-        }catch(e){ return {ok:false,error:String(e)}; }
+        return '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+          sitemaps.map(s => '  <sitemap>\n    <loc>' + SITEMAP.xmlEscape(s.loc) + '</loc>\n' + (s.lastmod ? '    <lastmod>' + SITEMAP.xmlEscape(s.lastmod) + '</lastmod>\n' : '') + '  </sitemap>\n').join('') +
+          '</sitemapindex>';
       }
     };
 
-    /* =========================
-       Meta Manager
-       ========================= */
     const META = {
       limits: { descriptionMin: 10, descriptionMax: 160, titleMax: 70 },
-      setGlobal(db){ if(!db || !db.meta) return; applyMeta(db.meta); }
+      setGlobal(db){ if(db?.meta && db.meta.title) document.title = db.meta.title; }
     };
-
-    function applyMeta(metaObj){
-      if(!metaObj) return;
-      if(metaObj.title) document.title = metaObj.title;
-      const setMeta = (name, content) => {
-        if(content==null) return;
-        let el = document.head.querySelector('meta[name="'+name+'"]');
-        if(!el){ el = document.createElement('meta'); el.setAttribute('name', name); document.head.appendChild(el); }
-        el.setAttribute('content', content);
-      };
-      setMeta('description', metaObj.description || '');
-      setMeta('keywords', metaObj.keywords || '');
-      setMeta('author', metaObj.author || '');
-      setMeta('robots', metaObj.robots || '');
-    }
 
     function validateMeta(db){
       const errors = [];
-      const descs = new Map();
-      db.folders.forEach(folder => {
-        const m = folder.metaOverride;
-        if(m && m.description){
-          if(m.description.length < META.limits.descriptionMin) errors.push({folder:folder.name,issue:'Meta description too short'});
-          if(m.description.length > META.limits.descriptionMax) errors.push({folder:folder.name,issue:'Meta description too long'});
-          if(descs.has(m.description)) errors.push({folder:folder.name,issue:'Duplicate meta description with ' + descs.get(m.description)});
-          descs.set(m.description, folder.name);
-        }
-      });
       if(db.meta){
-        if(!db.meta.description || db.meta.description.trim()==='') errors.push({global:true,issue:'Global meta description empty'});
-        else{
-          if(db.meta.description.length < META.limits.descriptionMin) errors.push({global:true,issue:'Global meta description too short'});
-          if(db.meta.description.length > META.limits.descriptionMax) errors.push({global:true,issue:'Global meta description too long'});
-        }
+        if(!db.meta.description || !db.meta.description.trim()) errors.push({global:true,issue:'Global meta description empty'});
+        else if(db.meta.description.length < 10) errors.push({global:true,issue:'Global meta description too short'});
       }
       return errors;
     }
 
-    /* =========================
-       App State & Undo/Redo
-       ========================= */
     let currentDB = loadDB();
     let undoStack = [];
     let redoStack = [];
-    const UNDO_LIMIT = 200;
+    let selectedPreview = null;
 
     function deepCopy(o){ return safeParseJSON(JSON.stringify(o), JSON.parse(JSON.stringify(DEFAULT_DB))); }
-
     function pushUndo(action){
       undoStack.push({ts:Date.now(),action,db:deepCopy(currentDB)});
-      if(undoStack.length>UNDO_LIMIT) undoStack.shift();
+      if(undoStack.length>100) undoStack.shift();
       redoStack = [];
-      persistUIState();
-      renderHealth();
+      renderQuickActionsPanels();
     }
     function performUndo(){
       if(!undoStack.length) return false;
@@ -989,9 +961,8 @@ textarea { min-height: 84px; resize: vertical; }
     }
     function autosave(){
       saveDB(currentDB);
-      persistUIState();
       renderCounts();
-      renderHealth();
+      renderQuickActionsPanels();
     }
 
     /* Folders & URLs CRUD */
@@ -1009,7 +980,7 @@ textarea { min-height: 84px; resize: vertical; }
     function renameFolder(id, newName){
       const f = findFolder(id);
       if(!f) return false;
-      pushUndo('Rename Folder: ' + f.name);
+      pushUndo('Rename Folder');
       f.name = newName;
       autosave();
       renderAll();
@@ -1018,7 +989,7 @@ textarea { min-height: 84px; resize: vertical; }
     function deleteFolder(id){
       const f = findFolder(id);
       if(!f) return false;
-      pushUndo('Delete Folder: ' + f.name);
+      pushUndo('Delete Folder');
       currentDB.folders = currentDB.folders.filter(x=>x.id!==id);
       autosave();
       renderAll();
@@ -1037,26 +1008,23 @@ textarea { min-height: 84px; resize: vertical; }
       f.urls = Array.isArray(urlsList) ? urlsList : [];
       autosave();
       renderCounts();
-      renderHealth();
-      renderFilters();
-      if(['dashboard','folders','urls','sitemap','authenticator'].includes(currentRoute)){
+      if(['dashboard','folders','urls','sitemap','authenticator','quick-actions'].includes(currentRoute)){
         renderView(currentRoute);
       }
     }
+    function removeExternalFolder(folderId){
+      currentDB.folders = currentDB.folders.filter(f => f.id !== folderId);
+      autosave();
+      renderAll();
+    }
 
     function urlTemplate(){ return { loc: '', title: '', description: '', tags: [], network: 'internal', logo: '', lastmod: '', changefreq: '', priority: '' }; }
-    function validateUrlRecord(u){
-      if(!u.loc || !String(u.loc).trim()) return {ok:false,err:'URL (loc) is required'};
-      if(!SITEMAP.validLoc(u.loc)) return {ok:false,err:'Invalid URL: must be http(s):// or start with /'};
-      return {ok:true};
-    }
     function addUrlToFolder(folderId, urlObj){
       const f = findFolder(folderId);
       if(!f){ showToast('Folder not found','error'); return null; }
       const tmp = Object.assign({}, urlTemplate(), urlObj);
-      const v = validateUrlRecord(tmp);
-      if(!v.ok){ showToast(v.err,'error'); return null; }
-      pushUndo('Add URL to ' + f.name);
+      if(!tmp.loc || !SITEMAP.validLoc(tmp.loc)){ showToast('Invalid URL (must be http(s):// or start with /)','error'); return null; }
+      pushUndo('Add URL');
       tmp.id = uid('u');
       if(currentDB.settings.autoUpdateLastmod && !tmp.lastmod) tmp.lastmod = (new Date()).toISOString();
       f.urls.push(tmp);
@@ -1070,9 +1038,8 @@ textarea { min-height: 84px; resize: vertical; }
       const idx = f.urls.findIndex(u=>u.id===urlId);
       if(idx<0) return false;
       const copy = Object.assign({}, f.urls[idx], updates);
-      const v = validateUrlRecord(copy);
-      if(!v.ok){ showToast(v.err,'error'); return false; }
-      pushUndo('Edit URL: ' + f.urls[idx].loc);
+      if(!copy.loc || !SITEMAP.validLoc(copy.loc)){ showToast('Invalid URL','error'); return false; }
+      pushUndo('Edit URL');
       if(currentDB.settings.autoUpdateLastmod) copy.lastmod = (new Date()).toISOString();
       f.urls[idx] = copy;
       autosave();
@@ -1084,44 +1051,15 @@ textarea { min-height: 84px; resize: vertical; }
       if(!f) return false;
       const idx = f.urls.findIndex(u=>u.id===urlId);
       if(idx<0) return false;
-      pushUndo('Delete URL: ' + f.urls[idx].loc);
+      pushUndo('Delete URL');
       f.urls.splice(idx,1);
-      autosave();
-      renderAll();
-      return true;
-    }
-    function cloneUrl(folderId, urlId, toFolderId=null){
-      const from = findFolder(folderId);
-      if(!from) return false;
-      const u = from.urls.find(x=>x.id===urlId);
-      if(!u) return false;
-      const target = toFolderId ? findFolder(toFolderId) : from;
-      if(!target) return false;
-      pushUndo('Clone URL: ' + u.loc);
-      const copy = deepCopy(u);
-      copy.id = uid('u');
-      target.urls.push(copy);
-      autosave();
-      renderAll();
-      return true;
-    }
-    function moveUrl(fromFolderId, urlId, toFolderId){
-      const from = findFolder(fromFolderId);
-      const to = findFolder(toFolderId);
-      if(!from || !to) return false;
-      const idx = from.urls.findIndex(x=>x.id===urlId);
-      if(idx<0) return false;
-      pushUndo('Move URL');
-      const [u] = from.urls.splice(idx,1);
-      to.urls.push(u);
       autosave();
       renderAll();
       return true;
     }
 
     function exportDB(){
-      const dataStr = JSON.stringify(currentDB, null, 2);
-      const blob = new Blob([dataStr], {type:'application/json'});
+      const blob = new Blob([JSON.stringify(currentDB, null, 2)], {type:'application/json'});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = 'sg_db_export_'+(new Date().toISOString().slice(0,10))+'.json';
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); showToast('Export started','success');
@@ -1143,8 +1081,9 @@ textarea { min-height: 84px; resize: vertical; }
       };
       reader.readAsText(file);
     }
-    function resetSystem(){
-      if(!confirm('Reset local workspace and delete all folders/URLs?')) return;
+    async function resetSystem(){
+      const ok = await SG_MODAL.confirm('Reset Workspace', 'Delete all local folders and URLs? This cannot be undone unless you undo immediately.', 'Reset Workspace');
+      if(!ok) return;
       pushUndo('Reset DB');
       currentDB = JSON.parse(JSON.stringify(DEFAULT_DB));
       saveDB(currentDB);
@@ -1159,28 +1098,30 @@ textarea { min-height: 84px; resize: vertical; }
     const dom = {
       navTabs: document.getElementById('navTabs'),
       view: document.getElementById('view'),
-      routeHint: document.getElementById('routeHint'),
-      previewPanel: document.getElementById('previewPanel'),
-      healthContent: document.getElementById('healthContent'),
-      filterFolder: document.getElementById('filterFolder'),
-      globalSearch: document.getElementById('globalSearch'),
-      themeSelect: document.getElementById('themeSelect'),
+      rightPanel: document.getElementById('rightPanel'),
       themeToggle: document.getElementById('themeToggle'),
       importBtn: document.getElementById('importBtn'),
       exportBtn: document.getElementById('exportBtn'),
       importFile: document.getElementById('importFile'),
-      undoBtn: document.getElementById('undoBtn'),
-      redoBtn: document.getElementById('redoBtn'),
-      searchBtn: document.getElementById('searchBtn'),
       helpBtn: document.getElementById('helpBtn'),
       sidebar: document.getElementById('sidebar'),
+      sidebarBackdrop: document.getElementById('sidebarBackdrop'),
       sidebarToggle: document.getElementById('sidebarToggle'),
-      swipeHandle: document.getElementById('swipeHandle'),
+      sidebarCloseBtn: document.getElementById('sidebarCloseBtn'),
       platformBadge: document.getElementById('platformBadge')
     };
 
-    const ROUTES = ['dashboard','folders','urls','sitemap','meta','authenticator','dev'];
+    const ROUTES = ['dashboard','folders','urls','sitemap','meta','authenticator','dev','quick-actions'];
     let currentRoute = 'dashboard';
+
+    function closeMobileSidebar(){
+      dom.sidebar.classList.remove('open');
+      dom.sidebarBackdrop.classList.remove('open');
+    }
+    function openMobileSidebar(){
+      dom.sidebar.classList.add('open');
+      dom.sidebarBackdrop.classList.add('open');
+    }
 
     function navigate(route, push=true){
       if(!ROUTES.includes(route)) route='dashboard';
@@ -1189,7 +1130,7 @@ textarea { min-height: 84px; resize: vertical; }
         t.classList.toggle('active', t.dataset.route === currentRoute);
       });
       renderView(route);
-      dom.routeHint.textContent = route === 'authenticator' ? 'Authenticator App' : (route[0].toUpperCase() + route.slice(1));
+      closeMobileSidebar();
       if(push) history.pushState({route}, '', '#'+route);
     }
 
@@ -1200,30 +1141,20 @@ textarea { min-height: 84px; resize: vertical; }
 
     function renderAll(){
       renderCounts();
-      renderHealth();
-      renderFilters();
+      renderQuickActionsPanels();
       renderView(currentRoute);
       renderCloudHeader();
       META.setGlobal(currentDB);
-      persistUIState();
     }
 
     function renderCloudHeader(){
       const st = window.SG_CLOUD ? window.SG_CLOUD.getState() : null;
-      const badge = document.getElementById('syncStatusBadge');
       const accLabel = document.getElementById('accountBtnLabel');
       if(!st || !st.anhUser){
-        badge.className = 'badge';
-        badge.innerHTML = '<i class="bi bi-hdd"></i> IndexedDB Local';
-        accLabel.textContent = 'Create Account / Sign In';
+        accLabel.textContent = 'Accounts';
       } else {
         const name = st.sgProfile?.username || st.anhUser.displayName || st.anhUser.email;
-        const sgId = st.sgProfile?.uniqueId || 'Linked';
-        badge.className = st.syncStatus === 'error' ? 'badge warn' : 'badge ok';
-        badge.innerHTML = st.syncStatus === 'syncing'
-          ? '<i class="bi bi-arrow-repeat"></i> Syncing...'
-          : '<i class="bi bi-cloud-check"></i> ANH Cloud + IDB';
-        accLabel.textContent = `${name} (${sgId})`;
+        accLabel.textContent = name;
       }
     }
 
@@ -1233,26 +1164,89 @@ textarea { min-height: 84px; resize: vertical; }
       document.getElementById('countsLabel').textContent = `${folderCount} folders • ${urlCount} URLs`;
     }
 
-    function renderHealth(){
+    /* -------------------------
+       Quick Actions (Desktop Right Panel + Mobile "Quick Action" Tab)
+       ------------------------- */
+    function buildQuickActionsHTML(prefix = 'desk'){
+      const dup = findDuplicateUrls();
       const urlCount = currentDB.folders.reduce((s,f)=>s+f.urls.length,0);
-      const dupUrls = findDuplicateUrls();
-      const metaIssues = validateMeta(currentDB);
-      const warnings = [];
-      if(dupUrls.length) warnings.push(`${dupUrls.length} duplicate URLs`);
-      if(metaIssues.length) warnings.push(`${metaIssues.length} meta issues`);
-      dom.healthContent.innerHTML = `
-        <div>Folders: <strong>${currentDB.folders.length}</strong></div>
-        <div>URLs: <strong>${urlCount}</strong></div>
-        <div>Undo: <strong>${undoStack.length}</strong>, Redo: <strong>${redoStack.length}</strong></div>
-        <div style="margin-top:6px;color:${warnings.length?'var(--warn)':'var(--success)'};font-weight:600">
-          ${warnings.length ? ('Warnings: ' + warnings.join(' • ')) : 'System OK • IndexedDB Active'}
-        </div>`;
+      const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+      return `
+        <div class="section-title"><strong>Quick Actions</strong><span class="small">Tools &amp; Automations</span></div>
+        <div class="grid" style="gap:10px">
+          <div>
+            <label class="small" for="${prefix}_Search">Global Search</label>
+            <div style="display:flex;gap:6px;margin-top:4px">
+              <input id="${prefix}_Search" class="input" placeholder="Search URLs, titles, tags..." />
+              <button class="btn icon-btn" id="${prefix}_SearchBtn" title="Search"><i class="bi bi-search"></i></button>
+            </div>
+          </div>
+          <div>
+            <label class="small" for="${prefix}_Theme">Theme</label>
+            <select id="${prefix}_Theme" class="input" style="margin-top:4px">
+              <option value="dark" ${savedTheme==='dark'?'selected':''}>Dark (Default)</option>
+              <option value="light" ${savedTheme==='light'?'selected':''}>Light</option>
+              <option value="sepia" ${savedTheme==='sepia'?'selected':''}>Sepia</option>
+              <option value="auto" ${savedTheme==='auto'?'selected':''}>Auto (System)</option>
+            </select>
+          </div>
+          <div>
+            <label class="small">Quick Tools &amp; Automations</label>
+            <div class="grid" style="gap:6px;margin-top:4px">
+              <button class="btn" id="${prefix}_DedupeBtn" title="Remove Duplicate URLs"><i class="bi bi-layers-half"></i> Deduplicate URLs (${dup.length})</button>
+              <button class="btn" id="${prefix}_RobotsBtn" title="Create robots.txt"><i class="bi bi-file-earmark-text"></i> Create robots.txt</button>
+              <button class="btn" id="${prefix}_AiGenBtn" title="Create Sitemap using AI"><i class="bi bi-stars"></i> AI Sitemap</button>
+              <button class="btn" id="${prefix}_AiAnalyzeBtn" title="Analyze Sitemap Structure and Quality using AI"><i class="bi bi-robot"></i> AI Quality Audit</button>
+            </div>
+          </div>
+          <div>
+            <label class="small">System Health</label>
+            <div class="list" style="margin-top:4px;padding:10px">
+              <div class="small">Folders: <strong>${currentDB.folders.length}</strong> • URLs: <strong>${urlCount}</strong></div>
+              <div class="small">Undo: <strong>${undoStack.length}</strong> • Redo: <strong>${redoStack.length}</strong></div>
+              <div class="small" style="color:var(--success);font-weight:600;margin-top:4px">IndexedDB Active</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="${prefix}_UndoBtn" style="flex:1"><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
+            <button class="btn" id="${prefix}_RedoBtn" style="flex:1"><i class="bi bi-arrow-clockwise"></i> Redo</button>
+          </div>
+          <div>
+            <label class="small">Selected URL Preview</label>
+            <div class="list" style="margin-top:4px;padding:10px">
+              ${selectedPreview ? `
+                <div style="font-weight:700;font-size:13px;color:var(--text-strong)">${escapeHtml(selectedPreview.title||selectedPreview.loc)}</div>
+                <div class="small" style="word-break:break-all">${escapeHtml(selectedPreview.loc)}</div>
+                <a href="${sanitizeUrl(selectedPreview.loc)}" target="_blank" rel="noopener noreferrer" class="btn" style="margin-top:8px;padding:5px 10px;font-size:12px">
+                  <i class="bi bi-box-arrow-up-right"></i> Visit
+                </a>
+              ` : '<div class="small">No URL selected</div>'}
+            </div>
+          </div>
+        </div>
+      `;
     }
 
-    function renderFilters(){
-      const sel = dom.filterFolder; if(!sel) return;
-      sel.innerHTML = '<option value="">All Folders</option>';
-      currentDB.folders.forEach(f=> { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; sel.appendChild(o); });
+    function wireQuickActionsHandlers(container, prefix){
+      container.querySelector(`#${prefix}_SearchBtn`)?.addEventListener('click', ()=>{
+        performSearch(container.querySelector(`#${prefix}_Search`).value);
+      });
+      container.querySelector(`#${prefix}_Theme`)?.addEventListener('change', (e)=> applyTheme(e.target.value));
+      container.querySelector(`#${prefix}_UndoBtn`)?.addEventListener('click', performUndo);
+      container.querySelector(`#${prefix}_RedoBtn`)?.addEventListener('click', performRedo);
+      container.querySelector(`#${prefix}_RobotsBtn`)?.addEventListener('click', openRobotsTxtModal);
+      container.querySelector(`#${prefix}_AiGenBtn`)?.addEventListener('click', runAiSitemapGenerator);
+      container.querySelector(`#${prefix}_AiAnalyzeBtn`)?.addEventListener('click', runAiSitemapAnalyzer);
+      container.querySelector(`#${prefix}_DedupeBtn`)?.addEventListener('click', deduplicateAllUrls);
+    }
+
+    function renderQuickActionsPanels(){
+      dom.rightPanel.innerHTML = buildQuickActionsHTML('desk');
+      wireQuickActionsHandlers(dom.rightPanel, 'desk');
+      if(currentRoute === 'quick-actions'){
+        dom.view.innerHTML = buildQuickActionsHTML('mob');
+        wireQuickActionsHandlers(dom.view, 'mob');
+      }
     }
 
     function renderView(route){
@@ -1264,6 +1258,10 @@ textarea { min-height: 84px; resize: vertical; }
         case 'meta': renderMetaManager(); break;
         case 'authenticator': renderAuthenticatorApp(); break;
         case 'dev': renderDevTools(); break;
+        case 'quick-actions':
+          dom.view.innerHTML = buildQuickActionsHTML('mob');
+          wireQuickActionsHandlers(dom.view, 'mob');
+          break;
         default: renderDashboard();
       }
     }
@@ -1281,7 +1279,11 @@ textarea { min-height: 84px; resize: vertical; }
       dom.view.innerHTML = `
         <div class="section-title">
           <strong>Dashboard</strong>
-          <span class="small">Overview, Cloud Sync &amp; Quick Actions</span>
+          <div class="toolbar">
+            <button class="btn icon-btn" id="dashAiCreateBtn" title="Create Sitemap using AI"><i class="bi bi-stars"></i></button>
+            <button class="btn icon-btn" id="dashAiAnalyzeBtn" title="Analyze Sitemap Structure and Quality using AI"><i class="bi bi-robot"></i></button>
+            <button class="btn icon-btn" id="dashRobotsBtn" title="Create robots.txt"><i class="bi bi-file-earmark-text"></i></button>
+          </div>
         </div>
         <div class="grid columns-3" style="margin-bottom:14px">
           <div class="stat-card">
@@ -1295,7 +1297,7 @@ textarea { min-height: 84px; resize: vertical; }
           <div class="stat-card">
             <div class="small">DPGNotes Live Sync</div>
             <div style="margin-top:4px">
-              <span class="badge ${dpgLive ? 'ok' : 'warn'}">${dpgLive ? 'Real-Time Active' : 'Not Connected'}</span>
+              <span class="badge ${dpgLive ? 'ok' : 'warn'}">${dpgLive ? 'User Synced' : 'Not Connected'}</span>
             </div>
           </div>
         </div>
@@ -1303,7 +1305,7 @@ textarea { min-height: 84px; resize: vertical; }
         <div class="grid columns-2">
           <div class="list">
             <strong>Project Workspace</strong>
-            <div class="small" style="margin-top:4px">Organize URLs into folders. Data persists automatically in IndexedDB and syncs to ANH Dashboard Firestore when signed in.</div>
+            <div class="small" style="margin-top:4px">Organize URLs into folders. Data persists in IndexedDB and syncs to ANH Dashboard Firestore when signed in.</div>
             <div class="rule"></div>
             <div class="toolbar">
               <button class="btn primary" id="newFolderBtn"><i class="bi bi-folder-plus"></i> New Folder</button>
@@ -1312,12 +1314,12 @@ textarea { min-height: 84px; resize: vertical; }
           </div>
 
           <div class="list">
-            <strong>Quick Sitemap Build</strong>
-            <div class="small" style="margin-top:4px">Generate standard XML sitemaps or sitemap index files in one click.</div>
+            <strong>Sitemap &amp; Robots Tools</strong>
+            <div class="small" style="margin-top:4px">Build XML sitemaps, generate robots.txt, or run Gemini AI audit.</div>
             <div class="rule"></div>
             <div class="toolbar">
               <button class="btn" id="quickSitemapBtn"><i class="bi bi-file-earmark-code"></i> Build sitemap.xml</button>
-              <button class="btn" id="quickIndexBtn"><i class="bi bi-journal-code"></i> Build sitemap-index.xml</button>
+              <button class="btn" id="quickIndexBtn"><i class="bi bi-journal-code"></i> Build Index</button>
             </div>
             <div class="small" style="margin-top:10px">Duplicate URLs: <strong>${dup.length}</strong></div>
           </div>
@@ -1328,7 +1330,7 @@ textarea { min-height: 84px; resize: vertical; }
               <span class="badge ${metaIssues.length?'warn':'ok'}">${metaIssues.length} issues</span>
             </div>
             <div class="small" style="margin-top:8px">
-              ${metaIssues.length ? metaIssues.map(m=>`• ${escapeHtml(m.issue)} ${m.folder?('('+escapeHtml(m.folder)+')'):''}`).join('<br>') : 'All global and folder meta tags look healthy.'}
+              ${metaIssues.length ? metaIssues.map(m=>`• ${escapeHtml(m.issue)}`).join('<br>') : 'All global and folder meta tags look healthy.'}
             </div>
           </div>
 
@@ -1339,22 +1341,28 @@ textarea { min-height: 84px; resize: vertical; }
             </div>
             <div class="small" style="margin-top:8px">
               ${cloud && cloud.anhUser
-                ? `Connected to ANH Dashboard as <strong>${escapeHtml(cloud.sgProfile?.username || cloud.anhUser.email)}</strong><br>Unique ID: <code>${escapeHtml(cloud.sgProfile?.uniqueId || '-')}</code>`
-                : 'Guest Mode (IndexedDB). Create an account or sign in to sync with ANH Dashboard &amp; DPGNotes.'}
+                ? `Signed in as <strong>${escapeHtml(cloud.sgProfile?.username || cloud.anhUser.email)}</strong><br>Unique ID: <code>${escapeHtml(cloud.sgProfile?.uniqueId || '-')}</code>`
+                : 'Guest Mode (IndexedDB). Open Accounts to sync with ANH Dashboard &amp; DPGNotes.'}
             </div>
           </div>
         </div>
       `;
 
-      document.getElementById('newFolderBtn').addEventListener('click', ()=>{ const name = prompt('Folder name:'); if(name) createFolder(name); });
+      document.getElementById('newFolderBtn').addEventListener('click', async ()=>{
+        const name = await SG_MODAL.prompt('Create Folder', 'Enter a folder/project name:', '', 'e.g. Portfolio Site');
+        if(name) createFolder(name);
+      });
       document.getElementById('goToFoldersBtn').addEventListener('click', ()=>navigate('folders'));
       document.getElementById('openAuthAppBtn').addEventListener('click', ()=>navigate('authenticator'));
-      document.getElementById('quickSitemapBtn').addEventListener('click', ()=>{ navigate('sitemap'); setTimeout(()=>document.getElementById('buildAllBtn')?.click(),150); });
-      document.getElementById('quickIndexBtn').addEventListener('click', ()=>{ navigate('sitemap'); setTimeout(()=>document.getElementById('buildIndexBtn')?.click(),150); });
+      document.getElementById('quickSitemapBtn').addEventListener('click', ()=>{ navigate('sitemap'); setTimeout(()=>document.getElementById('buildAllBtn')?.click(),120); });
+      document.getElementById('quickIndexBtn').addEventListener('click', ()=>{ navigate('sitemap'); setTimeout(()=>document.getElementById('buildIndexBtn')?.click(),120); });
+      document.getElementById('dashAiCreateBtn').addEventListener('click', runAiSitemapGenerator);
+      document.getElementById('dashAiAnalyzeBtn').addEventListener('click', runAiSitemapAnalyzer);
+      document.getElementById('dashRobotsBtn').addEventListener('click', openRobotsTxtModal);
     }
 
     /* -------------------------
-       Authenticator App View (ANH Dashboard + DPGNotes)
+       Authenticator App View (ANH Dashboard + DPGNotes + Unlink)
        ------------------------- */
     function renderAuthenticatorApp(){
       const cloud = window.SG_CLOUD ? window.SG_CLOUD.getState() : null;
@@ -1369,14 +1377,13 @@ textarea { min-height: 84px; resize: vertical; }
         </div>
 
         <div class="grid columns-2">
-          <!-- ANH Dashboard Card -->
           <div class="list">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <strong style="font-size:15px"><i class="bi bi-shield-lock-fill" style="color:var(--accent)"></i> ANH Dashboard</strong>
               <span class="badge ${anhOk ? 'ok' : 'accent'}">${anhOk ? '2FA Verified' : 'Compulsory'}</span>
             </div>
             <div class="small" style="margin-bottom:10px">
-              Compulsory 2FA &amp; Cloud Firestore storage. Email must match your ANH Dashboard Account Email. Saves your Sitemap Generator profile with a Unique ID and exact-format DB.
+              Compulsory 2FA &amp; Cloud Firestore storage. Email must match your ANH Dashboard Account Email.
             </div>
             ${anhOk ? `
               <div class="stat-card" style="margin-bottom:10px;padding:10px">
@@ -1386,30 +1393,30 @@ textarea { min-height: 84px; resize: vertical; }
                 <div class="small">Contact / WhatsApp: ${escapeHtml(cloud.sgProfile?.contactNumber || '-')} / ${escapeHtml(cloud.sgProfile?.whatsappNumber || '-')}</div>
               </div>
               <div class="toolbar">
-                <button class="btn" id="btnVerifyAnhSso"><i class="bi bi-patch-check"></i> Re-Verify ANH SSO</button>
-                <button class="btn danger" id="btnSignOutCloud"><i class="bi bi-box-arrow-right"></i> Sign Out</button>
+                <button class="btn" id="btnVerifyAnhSso"><i class="bi bi-patch-check"></i> Verify ANH SSO</button>
+                <button class="btn danger" id="btnUnlinkAnh"><i class="bi bi-link-45deg"></i> Unlink ANH</button>
+                <button class="btn" id="btnSignOutCloud"><i class="bi bi-box-arrow-right"></i> Sign Out</button>
               </div>
             ` : `
               <div class="toolbar">
-                <button class="btn primary" id="btnOpenCreateModal"><i class="bi bi-person-plus"></i> Create Account &amp; Verify ANH</button>
+                <button class="btn primary" id="btnOpenCreateModal"><i class="bi bi-person-plus"></i> Create Account</button>
                 <button class="btn" id="btnQuickAnhLogin"><i class="bi bi-google"></i> ANH Google SSO</button>
               </div>
             `}
           </div>
 
-          <!-- DPGNotes Card -->
           <div class="list">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <strong style="font-size:15px"><i class="bi bi-journal-bookmark-fill" style="color:var(--warn)"></i> DPGNotes</strong>
-              <span class="badge ${dpgOk ? 'ok' : 'warn'}">${dpgOk ? 'Connected • Live' : 'Optional 2FA / Live Sitemap'}</span>
+              <span class="badge ${dpgOk ? 'ok' : 'warn'}">${dpgOk ? 'Connected • User Only' : 'Optional 2FA / Live Sitemap'}</span>
             </div>
             <div class="small" style="margin-bottom:10px">
-              Auto-connects if already linked with ANH Dashboard. Compulsory to unlock <strong>Dynamic Real-Time Sitemap Features</strong> for PDF Resources, Quizzes, Assignment &amp; Practical Solutions.
+              Syncs <strong>only your contributed resources</strong> (PDFs, Quizzes, Assignment &amp; Practical Solutions) under your matching UID &amp; Email.
             </div>
             ${dpgOk ? `
               <div class="stat-card" style="margin-bottom:10px;padding:10px">
                 <div class="small">DPGNotes Email: <strong style="color:var(--text-strong)">${escapeHtml(cloud.dpgEmail || '-')}</strong></div>
-                <div class="small">Live Academic Resources Synced:</div>
+                <div class="small">Your Contributed Resources Synced:</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
                   <span class="tag">${stats.pdfs} PDFs</span>
                   <span class="tag">${stats.quizzes} Quizzes</span>
@@ -1417,15 +1424,18 @@ textarea { min-height: 84px; resize: vertical; }
                   <span class="tag">${stats.practicals} Practicals</span>
                 </div>
               </div>
-              <button class="btn success" id="btnRefreshDpgLive"><i class="bi bi-arrow-clockwise"></i> Refresh Live Academic Sitemap</button>
+              <div class="toolbar">
+                <button class="btn success" id="btnRefreshDpgLive"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                <button class="btn danger" id="btnUnlinkDpg"><i class="bi bi-scissors"></i> Unlink DPGNotes</button>
+              </div>
             ` : `
               <div class="form-group">
-                <input id="dpgConnectEmail" class="input" placeholder="DPGNotes Email (or leave blank to match ANH)" value="${escapeAttr(cloud?.sgProfile?.email || '')}" />
+                <input id="dpgConnectEmail" class="input" placeholder="DPGNotes Email (must match ANH Email)" value="${escapeAttr(cloud?.sgProfile?.email || '')}" />
               </div>
               <div class="form-group">
                 <input id="dpgConnectPass" type="password" class="input" placeholder="DPGNotes Password (optional if linked in ANH)" />
               </div>
-              <button class="btn primary" id="btnConnectDpg"><i class="bi bi-link-45deg"></i> Connect DPGNotes &amp; Enable Live Sitemaps</button>
+              <button class="btn primary" id="btnConnectDpg" style="width:100%"><i class="bi bi-link-45deg"></i> Connect DPGNotes</button>
             `}
           </div>
         </div>
@@ -1445,16 +1455,25 @@ textarea { min-height: 84px; resize: vertical; }
           showToast('ANH SSO Verification invoked', 'success');
         } catch (err) { showToast(err.message, 'error'); }
       });
+      document.getElementById('btnUnlinkAnh')?.addEventListener('click', async () => {
+        const ok = await SG_MODAL.confirm('Unlink ANH Dashboard', 'Remove Sitemap Generator connection from ANH Dashboard and sign out? Local IndexedDB data will remain safe.', 'Unlink ANH');
+        if(ok) { await window.SG_CLOUD.unlinkConnection('anh'); renderAll(); }
+      });
+      document.getElementById('btnUnlinkDpg')?.addEventListener('click', async () => {
+        const ok = await SG_MODAL.confirm('Unlink DPGNotes', 'Disconnect DPGNotes from Sitemap Generator and remove live academic folders?', 'Unlink DPGNotes');
+        if(ok) { await window.SG_CLOUD.unlinkConnection('dpgnotes'); renderAll(); }
+      });
       document.getElementById('btnSignOutCloud')?.addEventListener('click', async () => {
         await window.SG_CLOUD.signOutAll();
-        showToast('Signed out. Local IndexedDB data preserved.', 'success');
+        showToast('Signed out. Local IndexedDB preserved.', 'success');
         renderAll();
       });
       document.getElementById('btnConnectDpg')?.addEventListener('click', async () => {
         try {
-          const email = document.getElementById('dpgConnectEmail').value.trim();
-          const pass = document.getElementById('dpgConnectPass').value;
-          await window.SG_CLOUD.connectDpgNotesAccount(email, pass);
+          await window.SG_CLOUD.connectDpgNotesAccount(
+            document.getElementById('dpgConnectEmail').value.trim(),
+            document.getElementById('dpgConnectPass').value
+          );
           renderAll();
         } catch (err) { showToast(err.message, 'error'); }
       });
@@ -1477,12 +1496,12 @@ textarea { min-height: 84px; resize: vertical; }
           html.push(`<div class="folder-item" data-id="${f.id}">
             <div>
               <div style="font-weight:600;color:var(--text-strong)">${escapeHtml(f.name)} ${f.isRealtimeSync ? '<span class="badge ok">Live DPGNotes</span>' : ''}</div>
-              <div class="meta small">${f.urls.length} URLs</div>
+              <div class="small">${f.urls.length} URLs</div>
             </div>
             <div class="toolbar">
-              <button class="btn" data-act="open" title="Open URLs"><i class="bi bi-box-arrow-up-right"></i></button>
-              <button class="btn" data-act="rename" title="Rename"><i class="bi bi-pencil"></i></button>
-              <button class="btn danger" data-act="delete" title="Delete"><i class="bi bi-trash"></i></button>
+              <button class="btn icon-btn" data-act="open" title="Open URLs"><i class="bi bi-box-arrow-up-right"></i></button>
+              <button class="btn icon-btn" data-act="rename" title="Rename"><i class="bi bi-pencil"></i></button>
+              <button class="btn icon-btn danger" data-act="delete" title="Delete"><i class="bi bi-trash"></i></button>
             </div>
           </div>`);
         });
@@ -1490,12 +1509,21 @@ textarea { min-height: 84px; resize: vertical; }
       html.push('</div>');
       dom.view.innerHTML = html.join('');
 
-      document.getElementById('addFolderBtn').addEventListener('click', ()=>{ const name = prompt('Folder name:'); if(name) createFolder(name); });
+      document.getElementById('addFolderBtn').addEventListener('click', async ()=>{
+        const name = await SG_MODAL.prompt('Add Folder', 'Folder name:', '', 'e.g. Blog');
+        if(name) createFolder(name);
+      });
       Array.from(dom.view.querySelectorAll('.folder-item')).forEach(el=>{
         const id = el.dataset.id;
         el.querySelector('[data-act="open"]').addEventListener('click', ()=> renderFolderInUrlPanel(id));
-        el.querySelector('[data-act="rename"]').addEventListener('click', ()=>{ const n = prompt('New name:', findFolder(id).name); if(n) renameFolder(id, n); });
-        el.querySelector('[data-act="delete"]').addEventListener('click', ()=>{ if(confirm('Delete folder and all its URLs?')) deleteFolder(id); });
+        el.querySelector('[data-act="rename"]').addEventListener('click', async ()=>{
+          const n = await SG_MODAL.prompt('Rename Folder', 'Enter new folder name:', findFolder(id).name);
+          if(n) renameFolder(id, n);
+        });
+        el.querySelector('[data-act="delete"]').addEventListener('click', async ()=>{
+          const ok = await SG_MODAL.confirm('Delete Folder', 'Delete this folder and all its URLs?', 'Delete');
+          if(ok) deleteFolder(id);
+        });
       });
     }
 
@@ -1505,17 +1533,17 @@ textarea { min-height: 84px; resize: vertical; }
     }
 
     /* -------------------------
-       URL Manager
+       URL Manager (Replaced Copy/Clone with Visit Arrow)
        ------------------------- */
     function renderUrlManager(preselectFolderId){
       dom.view.innerHTML = `
-        <div class="section-title"><strong>URL Manager</strong><span class="small">Add, edit, clone, move, and manage URLs</span></div>
+        <div class="section-title"><strong>URL Manager</strong><span class="small">Add, edit, visit, and manage URLs</span></div>
         <div class="grid columns-2" style="grid-template-columns:1.35fr 1fr">
           <div class="list">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
               <strong>URLs</strong>
               <div class="toolbar">
-                <select class="input select-folder-filter" style="width:200px"><option value="">All folders</option></select>
+                <select class="input select-folder-filter" style="width:190px"><option value="">All folders</option></select>
                 <button class="btn primary" id="newUrlBtn"><i class="bi bi-plus-lg"></i> New URL</button>
               </div>
             </div>
@@ -1550,23 +1578,22 @@ textarea { min-height: 84px; resize: vertical; }
           f.urls.slice(0, 100).forEach(u=>{
             const row = document.createElement('div');
             row.className = 'url-row';
+            const destUrl = sanitizeUrl(u.loc) || '#';
             row.innerHTML = `
               <div class="left">
                 <input type="checkbox" class="select-url" data-folder="${f.id}" data-url="${u.id}" aria-label="Select URL">
-                <img class="logo-thumb" src="${sanitizeUrl(u.logo)||''}" onerror="this.style.display='none'"/>
                 <div>
                   <div style="font-weight:600;color:var(--text-strong)">${escapeHtml(u.title || u.loc)}</div>
                   <div class="small">${escapeHtml(u.loc)}</div>
                 </div>
               </div>
               <div class="toolbar">
-                <button class="btn" data-act="edit" data-folder="${f.id}" data-url="${u.id}" title="Edit"><i class="bi bi-pencil"></i></button>
-                <button class="btn" data-act="clone" data-folder="${f.id}" data-url="${u.id}" title="Clone"><i class="bi bi-files"></i></button>
-                <button class="btn danger" data-act="delete" data-folder="${f.id}" data-url="${u.id}" title="Delete"><i class="bi bi-trash"></i></button>
+                <a class="btn icon-btn" href="${destUrl}" target="_blank" rel="noopener noreferrer" title="Visit Destination URL"><i class="bi bi-box-arrow-up-right"></i></a>
+                <button class="btn icon-btn" data-act="edit" data-folder="${f.id}" data-url="${u.id}" title="Edit"><i class="bi bi-pencil"></i></button>
+                <button class="btn icon-btn danger" data-act="delete" data-folder="${f.id}" data-url="${u.id}" title="Delete"><i class="bi bi-trash"></i></button>
               </div>`;
             h.appendChild(row);
           });
-          if(f.urls.length > 100) h.innerHTML += `<div class="small">Showing first 100 of ${f.urls.length} URLs.</div>`;
         }
         container.appendChild(h);
       });
@@ -1574,11 +1601,19 @@ textarea { min-height: 84px; resize: vertical; }
       Array.from(container.querySelectorAll('button[data-act]')).forEach(btn=>{
         const act = btn.dataset.act;
         if(act==='edit') btn.addEventListener('click', ()=> openUrlEditor({folderId:btn.dataset.folder, urlId:btn.dataset.url}));
-        if(act==='clone') btn.addEventListener('click', ()=> cloneUrl(btn.dataset.folder, btn.dataset.url, null));
-        if(act==='delete') btn.addEventListener('click', ()=> { if(confirm('Delete URL?')) deleteUrl(btn.dataset.folder, btn.dataset.url); });
+        if(act==='delete') btn.addEventListener('click', async ()=> {
+          const ok = await SG_MODAL.confirm('Delete URL', 'Remove this URL from the folder?', 'Delete');
+          if(ok) deleteUrl(btn.dataset.folder, btn.dataset.url);
+        });
       });
       Array.from(container.querySelectorAll('.select-url')).forEach(cb=>{
-        cb.addEventListener('change', ()=> { if(cb.checked) showPreview(cb.dataset.folder, cb.dataset.url); });
+        cb.addEventListener('change', ()=> {
+          if(cb.checked){
+            const f = findFolder(cb.dataset.folder);
+            selectedPreview = f?.urls.find(x=>x.id===cb.dataset.url) || null;
+            renderQuickActionsPanels();
+          }
+        });
       });
     }
 
@@ -1600,8 +1635,6 @@ textarea { min-height: 84px; resize: vertical; }
           <textarea id="editorDesc" class="input">${escapeAttr(r.description)}</textarea>
           <label class="small">Tags (comma separated)</label>
           <input id="editorTags" class="input" value="${escapeAttr((r.tags||[]).join(','))}">
-          <label class="small">Network Type</label>
-          <select id="editorNetwork" class="input"><option value="internal">Internal</option><option value="external">External</option><option value="third-party">Third-party</option></select>
           <label class="small">Change Frequency</label>
           <select id="editorChangefreq" class="input"><option value="">(leave empty)</option><option>always</option><option>hourly</option><option>daily</option><option>weekly</option><option>monthly</option><option>yearly</option><option>never</option></select>
           <label class="small">Priority (0.0 - 1.0)</label>
@@ -1612,7 +1645,6 @@ textarea { min-height: 84px; resize: vertical; }
           </div>
         </div>
       `;
-      panel.querySelector('#editorNetwork').value = r.network || 'internal';
       panel.querySelector('#editorChangefreq').value = r.changefreq || '';
       panel.querySelector('#saveUrlBtn').addEventListener('click', ()=>{
         const updated = {
@@ -1620,7 +1652,6 @@ textarea { min-height: 84px; resize: vertical; }
           title: panel.querySelector('#editorTitle').value.trim(),
           description: panel.querySelector('#editorDesc').value.trim(),
           tags: panel.querySelector('#editorTags').value.split(',').map(s=>s.trim()).filter(Boolean),
-          network: panel.querySelector('#editorNetwork').value,
           changefreq: panel.querySelector('#editorChangefreq').value,
           priority: panel.querySelector('#editorPriority').value.trim()
         };
@@ -1631,23 +1662,19 @@ textarea { min-height: 84px; resize: vertical; }
       panel.querySelector('#cancelUrlBtn').addEventListener('click', ()=>{ panel.innerHTML = '<div class="small">Canceled</div>'; });
     }
 
-    function showPreview(folderId, urlId){
-      const f = findFolder(folderId); if(!f) return;
-      const u = f.urls.find(x=>x.id===urlId); if(!u) return;
-      dom.previewPanel.innerHTML = `
-        <div style="font-weight:700;color:var(--text-strong)">${escapeHtml(u.title||u.loc)}</div>
-        <div class="small" style="word-break:break-all">${escapeHtml(u.loc)}</div>
-        <div class="small" style="margin-top:6px">${escapeHtml(u.description||'')}</div>
-        <div style="margin-top:8px;display:flex;gap:4px;flex-wrap:wrap">${(u.tags||[]).map(t=>'<span class="tag">'+escapeHtml(t)+'</span>').join('')}</div>
-      `;
-    }
-
     /* -------------------------
-       Sitemap Generator View
+       Sitemap Generator + AI + Robots.txt
        ------------------------- */
     function renderSitemap(){
       dom.view.innerHTML = `
-        <div class="section-title"><strong>Sitemap Generator</strong><span class="small">Generate sitemap.xml or sitemap-index.xml</span></div>
+        <div class="section-title">
+          <strong>Sitemap Generator</strong>
+          <div class="toolbar">
+            <button class="btn icon-btn" id="aiGenSitemapBtn" title="Create Sitemap using AI"><i class="bi bi-stars"></i></button>
+            <button class="btn icon-btn" id="aiAnalyzeSitemapBtn" title="Analyze Sitemap Structure and Quality using AI"><i class="bi bi-robot"></i></button>
+            <button class="btn" id="robotsGenBtn" title="Create robots.txt"><i class="bi bi-file-earmark-text"></i> robots.txt</button>
+          </div>
+        </div>
         <div class="grid columns-2" style="grid-template-columns:1.1fr 1fr">
           <div class="list">
             <div class="toolbar" style="margin-bottom:10px">
@@ -1662,9 +1689,8 @@ textarea { min-height: 84px; resize: vertical; }
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <strong>XML Preview</strong>
               <div class="toolbar">
-                <button class="btn" id="downloadSitemapBtn"><i class="bi bi-download"></i></button>
-                <button class="btn" id="copySitemapBtn"><i class="bi bi-clipboard"></i></button>
-                <button class="btn" id="manualEditBtn"><i class="bi bi-pencil-square"></i></button>
+                <button class="btn primary" id="downloadSitemapBtn" title="Download sitemap.xml"><i class="bi bi-download"></i> Download</button>
+                <button class="btn icon-btn" id="manualEditBtn" title="Edit XML"><i class="bi bi-pencil-square"></i></button>
               </div>
             </div>
             <div id="xmlPreview" class="xml-preview">No sitemap generated yet</div>
@@ -1714,19 +1740,17 @@ textarea { min-height: 84px; resize: vertical; }
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = currentDB._lastGenerated.type==='index' ? 'sitemap-index.xml' : 'sitemap.xml';
         document.body.appendChild(a); a.click(); a.remove();
       });
-      dom.view.querySelector('#copySitemapBtn').addEventListener('click', async ()=>{
-        if(!currentDB._lastGenerated || !currentDB._lastGenerated.xml){ showToast('No sitemap','warn'); return; }
-        await navigator.clipboard.writeText(currentDB._lastGenerated.xml);
-        showToast('Sitemap copied','success');
-      });
-      dom.view.querySelector('#manualEditBtn').addEventListener('click', ()=>{
+      dom.view.querySelector('#manualEditBtn').addEventListener('click', async ()=>{
         const cur = localStorage.getItem(MANUAL_SITEMAP_KEY) || (currentDB._lastGenerated ? currentDB._lastGenerated.xml : '');
-        const next = prompt('Edit sitemap XML:', cur || '');
+        const next = await SG_MODAL.prompt('Edit Sitemap XML', 'Paste or modify XML content:', cur || '');
         if(next == null) return;
         localStorage.setItem(MANUAL_SITEMAP_KEY, next);
         dom.view.querySelector('#xmlPreview').textContent = next;
         showToast('Manual XML saved','success');
       });
+      dom.view.querySelector('#aiGenSitemapBtn').addEventListener('click', runAiSitemapGenerator);
+      dom.view.querySelector('#aiAnalyzeSitemapBtn').addEventListener('click', runAiSitemapAnalyzer);
+      dom.view.querySelector('#robotsGenBtn').addEventListener('click', openRobotsTxtModal);
       if(currentDB._lastGenerated?.xml) dom.view.querySelector('#xmlPreview').textContent = currentDB._lastGenerated.xml;
     }
 
@@ -1740,6 +1764,78 @@ textarea { min-height: 84px; resize: vertical; }
         }
       });
       return selected;
+    }
+
+    /* -------------------------
+       AI Sitemap Generator, AI Analyzer & robots.txt
+       ------------------------- */
+    async function runAiSitemapGenerator(){
+      const siteDesc = await SG_MODAL.prompt(
+        'Create Sitemap using AI',
+        'Describe your website domain & sections (powered by DPGNotes Gemini AI):',
+        'https://akshat-881236.github.io/SitemapGeneratorXml/ - Developer portfolio, docs, blog, tools',
+        'https://example.com - SaaS landing page, pricing, docs, blog'
+      );
+      if(!siteDesc || !siteDesc.trim()) return;
+      showToast('Generating sitemap with Gemini AI...', 'warn', 6000);
+      try {
+        const urls = await window.SG_CLOUD.generateSitemapWithAI(siteDesc.trim());
+        const folder = createFolder('AI Generated Sitemap');
+        if(folder){
+          urls.forEach(u => addUrlToFolder(folder.id, u));
+          showToast(`AI added ${urls.length} URLs!`, 'success');
+          navigate('sitemap');
+        }
+      } catch (err) {
+        await SG_MODAL.alert('AI Sitemap Error', err.message || 'Could not generate sitemap via AI.');
+      }
+    }
+
+    async function runAiSitemapAnalyzer(){
+      if(!currentDB.folders.length){
+        await SG_MODAL.alert('Empty Workspace', 'Add at least one folder with URLs before running AI Quality Audit.');
+        return;
+      }
+      showToast('Analyzing sitemap structure with Gemini AI...', 'warn', 6000);
+      try {
+        const report = await window.SG_CLOUD.analyzeSitemapWithAI(currentDB);
+        await SG_MODAL.alert('AI Sitemap Structure & Quality Report', report);
+      } catch (err) {
+        await SG_MODAL.alert('AI Analysis Error', err.message || 'Could not analyze sitemap via AI.');
+      }
+    }
+
+    async function openRobotsTxtModal(){
+      const defaultRobots = localStorage.getItem(ROBOTS_KEY) ||
+`User-agent: *\nAllow: /\nDisallow: /admin.html\n\nSitemap: https://akshat-881236.github.io/SitemapGeneratorXml/sitemap.xml`;
+      const edited = await SG_MODAL.prompt('Create robots.txt', 'Customize your robots.txt rules (click OK to download):', defaultRobots);
+      if(edited == null) return;
+      localStorage.setItem(ROBOTS_KEY, edited);
+      const blob = new Blob([edited], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'robots.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('robots.txt downloaded!', 'success');
+    }
+
+    async function deduplicateAllUrls(){
+      const seen = new Set();
+      let removed = 0;
+      pushUndo('Deduplicate URLs');
+      currentDB.folders.forEach(f => {
+        f.urls = f.urls.filter(u => {
+          const k = String(u.loc || '').trim().toLowerCase();
+          if(seen.has(k)){ removed++; return false; }
+          seen.add(k);
+          return true;
+        });
+      });
+      autosave();
+      renderAll();
+      showToast(removed ? `Removed ${removed} duplicate URLs` : 'No duplicate URLs found', 'success');
     }
 
     /* -------------------------
@@ -1784,7 +1880,7 @@ textarea { min-height: 84px; resize: vertical; }
     function renderDevTools(){
       const dbJson = JSON.stringify(currentDB, null, 2);
       dom.view.innerHTML = `
-        <div class="section-title"><strong>Developer Tools</strong><span class="small">Diagnostics, JSON export &amp; local workspace reset</span></div>
+        <div class="section-title"><strong>Developer Tools</strong><span class="small">JSON export &amp; local workspace reset</span></div>
         <div class="list" style="margin-bottom:12px">
           <div class="toolbar">
             <button class="btn" id="exportBtn2"><i class="bi bi-download"></i> Export JSON</button>
@@ -1818,7 +1914,10 @@ textarea { min-height: 84px; resize: vertical; }
         ${results.length ? results.slice(0,150).map(r=>`
           <div class="url-row">
             <div class="left"><div><div style="font-weight:600">${escapeHtml(r.url.title||r.url.loc)}</div><div class="small">${escapeHtml(r.url.loc)}</div></div></div>
-            <span class="badge">${escapeHtml(r.folder.name)}</span>
+            <div class="toolbar">
+              <span class="badge">${escapeHtml(r.folder.name)}</span>
+              <a class="btn icon-btn" href="${sanitizeUrl(r.url.loc)}" target="_blank" rel="noopener noreferrer" title="Visit Destination"><i class="bi bi-box-arrow-up-right"></i></a>
+            </div>
           </div>`).join('') : '<div class="small">No matching URLs found.</div>'}
       `;
     }
@@ -1846,7 +1945,7 @@ textarea { min-height: 84px; resize: vertical; }
     function sanitizeUrl(u){ if(!u) return ''; try{ return new URL(String(u).trim(), location.origin).toString(); }catch(e){ return ''; } }
 
     /* =========================
-       Theme & UI State
+       Theme & Strict Mobile Swipe Gestures
        ========================= */
     function applyTheme(pref){
       if(pref === 'auto'){
@@ -1856,17 +1955,42 @@ textarea { min-height: 84px; resize: vertical; }
         document.documentElement.setAttribute('data-theme', ['dark','light','sepia'].includes(pref) ? pref : 'dark');
       }
       localStorage.setItem(THEME_KEY, pref);
+      renderQuickActionsPanels();
     }
     function cycleTheme(){
       const cur = localStorage.getItem(THEME_KEY) || 'dark';
       const order = ['dark','light','sepia','auto'];
       const next = order[(order.indexOf(cur)+1)%order.length];
-      dom.themeSelect.value = next;
       applyTheme(next);
       showToast('Theme: ' + next,'success');
     }
-    function persistUIState(){
-      localStorage.setItem(UI_STATE_KEY, JSON.stringify({ sidebarHidden: dom.sidebar.classList.contains('hidden') }));
+
+    function wireMobileSwipe(){
+      let startX = 0, startY = 0, tracking = false;
+      window.addEventListener('touchstart', (e) => {
+        if (window.innerWidth > 960) return;
+        const t = e.touches[0];
+        if (!t) return;
+        startX = t.clientX;
+        startY = t.clientY;
+        // Only track tight left-edge swipes to open, or swipes when sidebar is open to close
+        tracking = (!dom.sidebar.classList.contains('open') && startX <= 26) || dom.sidebar.classList.contains('open');
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (!tracking || window.innerWidth > 960) return;
+        tracking = false;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        const dx = t.clientX - startX;
+        const dy = Math.abs(t.clientY - startY);
+        // Require deliberate horizontal swipe (dx >= 90px and horizontal >> vertical)
+        if (!dom.sidebar.classList.contains('open') && startX <= 26 && dx >= 90 && dx > dy * 2.2) {
+          openMobileSidebar();
+        } else if (dom.sidebar.classList.contains('open') && dx <= -70 && Math.abs(dx) > dy * 1.8) {
+          closeMobileSidebar();
+        }
+      }, { passive: true });
     }
 
     /* =========================
@@ -1918,7 +2042,7 @@ textarea { min-height: 84px; resize: vertical; }
         const btn = document.getElementById('submitCreateAccBtn');
         errBox.style.display = 'none';
         btn.disabled = true;
-        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Verifying via ANH Dashboard SSO...';
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Verifying...';
         try {
           const prof = await window.SG_CLOUD.createOrLinkAccount({
             username: document.getElementById('accUsername').value,
@@ -1932,14 +2056,14 @@ textarea { min-height: 84px; resize: vertical; }
             enableDpg2fa: document.getElementById('accDpg2fa').checked
           });
           closeAccountModal();
-          showToast(`Account created & verified! Unique ID: ${prof.uniqueId}`, 'success', 5000);
+          showToast(`Account ready! Unique ID: ${prof.uniqueId}`, 'success', 5000);
           renderAll();
         } catch (err) {
           errBox.textContent = err.message || 'Account creation failed.';
           errBox.style.display = 'block';
         } finally {
           btn.disabled = false;
-          btn.innerHTML = '<i class="bi bi-shield-lock"></i> Create Account & Launch ANH Dashboard SSO';
+          btn.innerHTML = '<i class="bi bi-shield-lock"></i> Create Account & Launch ANH SSO';
         }
       });
 
@@ -1954,6 +2078,10 @@ textarea { min-height: 84px; resize: vertical; }
 
       document.getElementById('signInEmailForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const errEl = document.getElementById('signInError');
+        const btn = document.getElementById('submitSignInEmailBtn');
+        errEl.style.display = 'none';
+        btn.disabled = true;
         try {
           await window.SG_CLOUD.signInWithAnhEmail(
             document.getElementById('signInEmail').value,
@@ -1962,22 +2090,33 @@ textarea { min-height: 84px; resize: vertical; }
           closeAccountModal();
           showToast('Signed in!', 'success');
           renderAll();
-        } catch (err) { showToast(err.message, 'error'); }
+        } catch (err) {
+          errEl.textContent = err.message || 'Sign in failed.';
+          errEl.style.display = 'block';
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
       });
     }
 
     function init(){
+      dom.platformBadge.textContent = window.innerWidth <= 960 ? 'Mobile' : 'Desktop';
+      window.addEventListener('resize', () => {
+        dom.platformBadge.textContent = window.innerWidth <= 960 ? 'Mobile' : 'Desktop';
+        if (window.innerWidth > 960) closeMobileSidebar();
+      });
+
       dom.navTabs.addEventListener('click', (e)=>{ const t = e.target.closest('.tab'); if(t && t.dataset.route) navigate(t.dataset.route); });
-      dom.sidebarToggle.addEventListener('click', ()=> { dom.sidebar.classList.toggle('hidden'); persistUIState(); });
-      dom.themeSelect.addEventListener('change', (e)=> applyTheme(e.target.value));
+      dom.sidebarToggle.addEventListener('click', ()=> dom.sidebar.classList.contains('open') ? closeMobileSidebar() : openMobileSidebar());
+      dom.sidebarCloseBtn.addEventListener('click', closeMobileSidebar);
+      dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
       dom.themeToggle.addEventListener('click', cycleTheme);
       dom.importBtn.addEventListener('click', ()=> dom.importFile.click());
       dom.exportBtn.addEventListener('click', exportDB);
       dom.importFile.addEventListener('change', (e)=>{ if(e.target.files?.[0]) importDBFromFile(e.target.files[0]); e.target.value=''; });
-      dom.undoBtn.addEventListener('click', performUndo);
-      dom.redoBtn.addEventListener('click', performRedo);
-      dom.searchBtn.addEventListener('click', ()=>performSearch(dom.globalSearch.value));
-      dom.helpBtn.addEventListener('click', ()=> alert('Shortcuts:\nCtrl+1..7 Switch Tabs\nCtrl+Z Undo\nCtrl+Y Redo'));
+      dom.helpBtn.addEventListener('click', ()=> SG_MODAL.alert('Keyboard Shortcuts & Tips', '• Ctrl+1..7: Switch Tabs\n• Ctrl+Z / Ctrl+Y: Undo / Redo\n• Mobile: Tap menu icon or tight-swipe from left edge to open Navigation.\n• Offline: All changes auto-save to IndexedDB.'));
       document.addEventListener('keydown', (e)=>{
         if(e.ctrlKey && !e.shiftKey && !e.altKey){
           const idx = ['1','2','3','4','5','6','7'].indexOf(e.key);
@@ -1987,12 +2126,12 @@ textarea { min-height: 84px; resize: vertical; }
         }
       });
 
+      wireMobileSwipe();
       const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
-      dom.themeSelect.value = savedTheme;
       applyTheme(savedTheme);
 
       wireAccountModal();
-      window.addEventListener('sg-cloud-updated', () => { renderCloudHeader(); if(currentRoute === 'authenticator' || currentRoute === 'dashboard') renderView(currentRoute); });
+      window.addEventListener('sg-cloud-updated', () => { renderCloudHeader(); if(['authenticator','dashboard','quick-actions'].includes(currentRoute)) renderView(currentRoute); });
 
       const initial = location.hash ? location.hash.slice(1) : 'dashboard';
       navigate(initial, false);
@@ -2005,6 +2144,7 @@ textarea { min-height: 84px; resize: vertical; }
       loadDB: ()=>{ currentDB = loadDB(); renderAll(); },
       importFromJSON: (json)=>{ currentDB = json; saveDB(currentDB); renderAll(); },
       upsertExternalFolder,
+      removeExternalFolder,
       showToast,
       SITEMAP, META
     };
