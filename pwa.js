@@ -20,8 +20,11 @@
 
   function showInstallBanner(){
     if (installBanner) return;
+    if (localStorage.getItem("sg_pwa_banner_dismissed") === "1") return;
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return;
 
     installBanner = document.createElement("div");
+    installBanner.id = "sgPwaInstallBanner";
     installBanner.style.cssText = `
       position:fixed;
       bottom:16px;
@@ -29,32 +32,34 @@
       right:16px;
       background:#020617;
       color:#e5e7eb;
-      padding:14px;
+      padding:12px 14px;
       border-radius:12px;
+      border:1px solid #283858;
       box-shadow:0 10px 40px rgba(0,0,0,.5);
       display:flex;
-      gap:12px;
+      flex-wrap:wrap;
+      gap:10px;
       align-items:center;
       z-index:9999;
     `;
 
     installBanner.innerHTML = `
-      <span style="flex:1">
+      <span style="flex:1;min-width:180px;font-size:13px">
         Install <b>Sitemap Generator</b> for offline access
       </span>
-      <button id="pwaInstallBtn"
+      <button id="pwaInstallBtn" type="button"
         style="background:#2563eb;color:#fff;border:none;
-               padding:8px 12px;border-radius:8px;cursor:pointer">
+               padding:7px 12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:12.5px">
         Install
       </button>
-      <button id="visitProjectHubSiteBtn"
+      <button id="visitProjectHubSiteBtn" type="button"
         style="background:#10b981;color:#fff;border:none;
-               padding:8px 12px;border-radius:8px;cursor:pointer">
+               padding:7px 12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:12.5px">
         Project Hub
       </button>
-      <button id="pwaDismissBtn"
-        style="background:none;color:#94a3b8;border:none;
-               cursor:pointer">
+      <button id="pwaDismissBtn" type="button" aria-label="Dismiss install banner"
+        style="background:none;color:#94a3b8;border:none;font-size:16px;
+               cursor:pointer;padding:4px 8px">
         ✕
       </button>
     `;
@@ -62,7 +67,8 @@
     document.body.appendChild(installBanner);
 
     document.getElementById("pwaInstallBtn").onclick = async () => {
-      installBanner.remove();
+      localStorage.setItem("sg_pwa_banner_dismissed", "1");
+      installBanner?.remove();
       installBanner = null;
 
       if (!deferredInstallPrompt) return;
@@ -78,10 +84,11 @@
         "_blank",
         "noopener"
       );
-    }
+    };
 
     document.getElementById("pwaDismissBtn").onclick = () => {
-      installBanner.remove();
+      localStorage.setItem("sg_pwa_banner_dismissed", "1");
+      installBanner?.remove();
       installBanner = null;
       deferredInstallPrompt = null;
     };

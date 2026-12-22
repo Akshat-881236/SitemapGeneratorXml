@@ -8,7 +8,7 @@
    VERSIONING
    (Change version to trigger update)
 =============================== */
-const SW_VERSION = "v2.0.4";
+const SW_VERSION = "v2.0.6";
 const CACHE_NAME = `sitemap-generator-${SW_VERSION}`;
 
 /* ===============================
