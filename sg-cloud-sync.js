@@ -1482,6 +1482,26 @@ onAuthStateChanged(dpgAuth, async (dpgUser) => {
 
 restoreFromIdbOrCloud();
 
+(function restoreCloudProfileSession() {
+  const prof = cloudState.sgProfile;
+  if (prof && prof.email && prof.anhUid) {
+    cloudState.anhUser = {
+      uid: prof.anhUid,
+      email: prof.email,
+      displayName: prof.username || prof.email.split("@")[0],
+      isLocalFallback: String(prof.anhUid).startsWith("dpg_")
+    };
+    cloudState.anh2faVerified = !!prof.anh2faVerified;
+    if (prof.dpgnotesConnected && (prof.dpgUid || prof.email)) {
+      cloudState.dpgConnected = true;
+      cloudState.dpgUid = prof.dpgUid || null;
+      cloudState.dpgEmail = prof.dpgEmail || prof.email;
+      startDpgRealtimeSitemapSync({ dpgUid: prof.dpgUid, email: prof.email });
+    }
+    notifyUI();
+  }
+})();
+
 window.SG_CLOUD = {
   SG_PLANS,
   getState: () => ({ ...cloudState }),
