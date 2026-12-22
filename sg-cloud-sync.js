@@ -776,16 +776,21 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
 
   cloudState.realtimeStats.active = true;
 
-  // Ensure all 4 category folders exist (even if empty when user has 0 contributions)
-  upsertDynamicFolder("dpg_realtime_pdfs", "DPGNotes — PDF Resources (Live)", []);
-  upsertDynamicFolder("dpg_realtime_quizzes", "DPGNotes — Quizzes (Live)", []);
-  upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", []);
-  upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", []);
+  const bl = getBlocklist();
+  const isFBlocked = (fid) => bl.folders.some((f) => f.id === fid);
+  const isUBlocked = (loc, title) => bl.urls.some((u) => norm(u.loc) === norm(loc) || (title && u.title && norm(u.title) === norm(title)));
+
+  // Ensure non-blocked category folders exist (even if empty when user has 0 contributions)
+  if (!isFBlocked("dpg_realtime_pdfs")) upsertDynamicFolder("dpg_realtime_pdfs", "DPGNotes — PDF Resources (Live)", []);
+  if (!isFBlocked("dpg_realtime_quizzes")) upsertDynamicFolder("dpg_realtime_quizzes", "DPGNotes — Quizzes (Live)", []);
+  if (!isFBlocked("dpg_realtime_assignments")) upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", []);
+  if (!isFBlocked("dpg_realtime_practicals")) upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", []);
 
   // 1) PDF Resources contributed ONLY by this user
   const unsubDocs = onSnapshot(
     collection(dpgDb, "documents"),
     (snap) => {
+      if (isFBlocked("dpg_realtime_pdfs")) return;
       const pdfUrls = [];
       snap.forEach((d) => {
         const data = d.data();
@@ -796,10 +801,13 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
 
         const docId = data.documentId || d.id;
         if (!docId) return;
+        const loc = `${DPGNOTES_WEB_ORIGIN}/dpgnotes-pdf-viewer.html?resourceId=${encodeURIComponent(docId)}`;
+        const title = data.title || "Academic PDF Resource";
+        if (isUBlocked(loc, title)) return;
         pdfUrls.push({
           id: "dpg_pdf_" + docId,
-          loc: `${DPGNOTES_WEB_ORIGIN}/dpgnotes-pdf-viewer.html?resourceId=${encodeURIComponent(docId)}`,
-          title: data.title || "Academic PDF Resource",
+          loc,
+          title,
           description: data.description || `Study notes for ${data.discipline || data.subject || "students"}`,
           tags: Array.isArray(data.tags) ? data.tags : [data.discipline || "PDF", data.category || "Notes"].filter(Boolean),
           network: "external",
@@ -821,6 +829,7 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
   const unsubQuizzes = onSnapshot(
     collection(dpgDb, "quizDirectory"),
     (snap) => {
+      if (isFBlocked("dpg_realtime_quizzes")) return;
       const quizUrls = [];
       snap.forEach((d) => {
         const data = d.data();
@@ -831,10 +840,13 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
 
         const qzId = data.quizId || d.id;
         if (!qzId) return;
+        const loc = `${DPGNOTES_WEB_ORIGIN}/Quizes/index.html?quizId=${encodeURIComponent(qzId)}`;
+        const title = data.title || "Online Academic Quiz";
+        if (isUBlocked(loc, title)) return;
         quizUrls.push({
           id: "dpg_quiz_" + qzId,
-          loc: `${DPGNOTES_WEB_ORIGIN}/Quizes/index.html?quizId=${encodeURIComponent(qzId)}`,
-          title: data.title || "Online Academic Quiz",
+          loc,
+          title,
           description: data.description || `Assessment on ${data.subjectCode || data.subjectName || qzId}`,
           tags: Array.isArray(data.topicTags) ? data.topicTags : ["Quiz", data.subjectCode || "Exam"].filter(Boolean),
           network: "external",
@@ -869,12 +881,15 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
         const solId = data.id || d.id;
         const path = d.ref.path;
         const isPractical = path.includes("practical_solutions") || (solId && solId.startsWith("prac_"));
+        const loc = isPractical
+          ? `${DPGNOTES_WEB_ORIGIN}/PracticalSolution/index.html?id=${encodeURIComponent(solId)}`
+          : `${DPGNOTES_WEB_ORIGIN}/AssignmentSolution/index.html?id=${encodeURIComponent(solId)}`;
+        const title = data.subjectName ? `${data.subjectName} (${data.course || data.subjectCode || "Solution"})` : (data.subjectCode || "Academic Solution");
+        if (isUBlocked(loc, title)) return;
         const entry = {
           id: (isPractical ? "dpg_prac_" : "dpg_assign_") + solId,
-          loc: isPractical
-            ? `${DPGNOTES_WEB_ORIGIN}/PracticalSolution/index.html?id=${encodeURIComponent(solId)}`
-            : `${DPGNOTES_WEB_ORIGIN}/AssignmentSolution/index.html?id=${encodeURIComponent(solId)}`,
-          title: data.subjectName ? `${data.subjectName} (${data.course || data.subjectCode || "Solution"})` : (data.subjectCode || "Academic Solution"),
+          loc,
+          title,
           description: isPractical
             ? `Verified practical lab experiments & code for ${data.subjectName || solId}`
             : `Verified assignment solutions for ${data.subjectName || solId}`,
@@ -891,8 +906,8 @@ function startDpgRealtimeSitemapSync({ dpgUid, email } = {}) {
       cloudState.realtimeStats.assignments = assignUrls.length;
       cloudState.realtimeStats.practicals = pracUrls.length;
       cloudState.realtimeStats.lastSyncAt = new Date().toISOString();
-      upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", assignUrls);
-      upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", pracUrls);
+      if (!isFBlocked("dpg_realtime_assignments")) upsertDynamicFolder("dpg_realtime_assignments", "DPGNotes — Assignment Solutions (Live)", assignUrls);
+      if (!isFBlocked("dpg_realtime_practicals")) upsertDynamicFolder("dpg_realtime_practicals", "DPGNotes — Practical Solutions (Live)", pracUrls);
       notifyUI();
     },
     (err) => console.warn("DPG Solutions snapshot error:", err)
@@ -1013,23 +1028,80 @@ function getLocalUsage() {
 }
 
 async function getActivePlanId() {
-  const localPlan = cloudState.anhProfile?.sitemap_generator_plan?.planId || loadLocalJson("sg_active_plan_v1", { planId: "free" }).planId;
+  const rank = { free: 0, go: 1, pro: 2 };
+  let best = "free";
+  const pick = (pid) => {
+    if (pid && SG_PLANS[pid] && (rank[pid] || 0) > (rank[best] || 0)) best = pid;
+  };
+
+  // 1. Check IndexedDB & localStorage first (resilient when Firestore quota is exceeded)
+  const idbPlan = await idbGet("sg_active_plan_v1");
+  if (idbPlan && idbPlan.planId && (!idbPlan.expiresAt || idbPlan.expiresAt > Date.now())) {
+    pick(idbPlan.planId);
+  }
+  const lsPlan = loadLocalJson("sg_active_plan_v1", null);
+  if (lsPlan && lsPlan.planId && (!lsPlan.expiresAt || lsPlan.expiresAt > Date.now())) {
+    pick(lsPlan.planId);
+  }
+
+  // 2. Check ANH Firestore profile
+  const anhPlan = cloudState.anhProfile?.sitemap_generator_plan;
+  if (anhPlan && anhPlan.planId && (!anhPlan.expiresAt || anhPlan.expiresAt > Date.now())) {
+    pick(anhPlan.planId);
+  }
+
+  // 3. Check DPGNotes Firestore (for Admin-approved manual plans)
   if (cloudState.dpgUid) {
     try {
       const snap = await getDoc(doc(dpgDb, "url_analyzer_users", cloudState.dpgUid));
       if (snap.exists()) {
         const ap = snap.data()?.activePlan;
         if (ap && ap.planId && (!ap.expiresAt || ap.expiresAt > Date.now())) {
+          pick(ap.planId);
           saveLocalJson("sg_active_plan_v1", ap);
-          return ap.planId;
+          await idbSet("sg_active_plan_v1", ap);
         }
       }
     } catch (_) {}
   }
-  return SG_PLANS[localPlan] ? localPlan : "free";
+
+  return best;
+}
+
+async function syncPendingPlanToCloud() {
+  const idbPlan = await idbGet("sg_active_plan_v1");
+  if (!idbPlan || !idbPlan.pendingCloudSync) return;
+  let synced = true;
+  if (cloudState.dpgUid) {
+    try {
+      await setDoc(doc(dpgDb, "url_analyzer_users", cloudState.dpgUid), {
+        uid: cloudState.dpgUid,
+        email: cloudState.sgProfile?.email || "",
+        name: cloudState.sgProfile?.username || "",
+        product: "sitemap_generator",
+        sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+        activePlan: idbPlan,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+    } catch (_) { synced = false; }
+  }
+  if (cloudState.anhUser && !cloudState.anhUser.isLocalFallback) {
+    try {
+      await setDoc(doc(anhDb, "users", cloudState.anhUser.uid), {
+        sitemap_generator_plan: idbPlan,
+        updated_at: new Date().toISOString()
+      }, { merge: true });
+    } catch (_) { synced = false; }
+  }
+  if (synced) {
+    const clean = { ...idbPlan, pendingCloudSync: false };
+    saveLocalJson("sg_active_plan_v1", clean);
+    await idbSet("sg_active_plan_v1", clean);
+  }
 }
 
 async function getPlanAndUsage() {
+  await syncPendingPlanToCloud().catch(() => {});
   const planId = await getActivePlanId();
   const plan = SG_PLANS[planId] || SG_PLANS.free;
   const usage = getLocalUsage();
@@ -1097,26 +1169,7 @@ async function purchasePlanWithDpgCoins(planId) {
     updatedAt: new Date().toISOString()
   });
 
-  // 2) Record deduction log visible to Admin & Contributor in Manage DPGCoins
-  const txId = `sg_deduct_${now}_${Math.random().toString(36).slice(2, 7)}`;
-  await setDoc(doc(dpgDb, "coin_transactions", txId), {
-    id: txId,
-    uid: cloudState.dpgUid,
-    userEmail: cloudState.sgProfile?.email || uData.email || "",
-    userName: cloudState.sgProfile?.username || uData.name || "Contributor",
-    type: "deduction",
-    amount: -plan.coinCost,
-    coinsDeducted: plan.coinCost,
-    balanceAfter: newBalance,
-    reason: `SitemapGeneratorXml ${plan.name} Upgrade (-${plan.coinCost.toLocaleString()} DPGCoins)`,
-    product: "sitemap_generator",
-    planId: plan.id,
-    sgUniqueId: cloudState.sgProfile?.uniqueId || "",
-    createdAtMs: now,
-    createdAt: new Date().toISOString()
-  }).catch(() => {});
-
-  // 3) Activate plan in DPGNotes & ANH Firestore
+  // 2) IMMEDIATELY persist plan to IndexedDB & localStorage (so Firestore quota limits never lose the upgrade)
   const activePlan = {
     planId: plan.id,
     planName: plan.name,
@@ -1124,27 +1177,36 @@ async function purchasePlanWithDpgCoins(planId) {
     activatedAt: now,
     expiresAt,
     paymentMethod: "dpgcoins",
-    coinCost: plan.coinCost
+    coinCost: plan.coinCost,
+    pendingCloudSync: true
   };
-  await setDoc(doc(dpgDb, "url_analyzer_users", cloudState.dpgUid), {
-    uid: cloudState.dpgUid,
-    email: cloudState.sgProfile?.email || "",
-    name: cloudState.sgProfile?.username || "",
-    product: "sitemap_generator",
-    sgUniqueId: cloudState.sgProfile?.uniqueId || "",
-    activePlan,
-    updatedAt: new Date().toISOString()
-  }, { merge: true }).catch(() => {});
-
-  if (!cloudState.anhUser.isLocalFallback) {
-    await setDoc(doc(anhDb, "users", cloudState.anhUser.uid), {
-      sitemap_generator_plan: activePlan,
-      updated_at: new Date().toISOString()
-    }, { merge: true }).catch(() => {});
-  }
-
   saveLocalJson("sg_active_plan_v1", activePlan);
-  await logActivity("plan_upgraded_dpgcoins", "Plans", { planId: plan.id, coinCost: plan.coinCost });
+  await idbSet("sg_active_plan_v1", activePlan);
+  if (cloudState.anhProfile) cloudState.anhProfile.sitemap_generator_plan = activePlan;
+
+  // 3) Best-effort Firestore writes (will auto-retry on next page load if Firestore quota exceeded)
+  const txId = `sg_deduct_${now}_${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(dpgDb, "coin_transactions", txId), {
+      id: txId,
+      uid: cloudState.dpgUid,
+      userEmail: cloudState.sgProfile?.email || uData.email || "",
+      userName: cloudState.sgProfile?.username || uData.name || "Contributor",
+      type: "deduction",
+      amount: -plan.coinCost,
+      coinsDeducted: plan.coinCost,
+      balanceAfter: newBalance,
+      reason: `SitemapGeneratorXml ${plan.name} Upgrade (-${plan.coinCost.toLocaleString()} DPGCoins)`,
+      product: "sitemap_generator",
+      planId: plan.id,
+      sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+      createdAtMs: now,
+      createdAt: new Date().toISOString()
+    });
+  } catch (_) {}
+
+  await syncPendingPlanToCloud().catch(() => {});
+  await logActivity("plan_upgraded_dpgcoins", "Plans", { planId: plan.id, coinCost: plan.coinCost }).catch(() => {});
   notifyUI();
   return activePlan;
 }
@@ -1241,6 +1303,71 @@ function getCrawlVersions() {
   return loadLocalJson("sg_crawl_versions_v1", {});
 }
 
+/* =========================================================
+   10. User-Wise Blocklist (Folders & URLs/Titles)
+   ========================================================= */
+function getBlocklist() {
+  const bl = loadLocalJson("sg_blocklist_v1", { folders: [], urls: [] });
+  return {
+    folders: Array.isArray(bl.folders) ? bl.folders : [],
+    urls: Array.isArray(bl.urls) ? bl.urls : []
+  };
+}
+
+async function saveBlocklist(bl) {
+  saveLocalJson("sg_blocklist_v1", bl);
+  await idbSet("sg_blocklist_v1", bl);
+  if (cloudState.anhUser && !cloudState.anhUser.isLocalFallback) {
+    await setDoc(doc(anhDb, "users", cloudState.anhUser.uid), {
+      sitemap_generator_blocklist: bl,
+      updated_at: new Date().toISOString()
+    }, { merge: true }).catch(() => {});
+  }
+  notifyUI();
+}
+
+async function blockFolder(folderId, folderName) {
+  const bl = getBlocklist();
+  if (!bl.folders.some((f) => f.id === folderId)) {
+    bl.folders.push({ id: folderId, name: folderName || folderId, blockedAt: new Date().toISOString() });
+    await saveBlocklist(bl);
+    await logActivity("folder_blocked", "Blocklist", { folderId, folderName });
+  }
+}
+
+async function blockUrl(urlObj) {
+  if (!urlObj || !urlObj.loc) return;
+  const bl = getBlocklist();
+  if (!bl.urls.some((u) => norm(u.loc) === norm(urlObj.loc))) {
+    bl.urls.push({ loc: urlObj.loc, title: urlObj.title || urlObj.loc, blockedAt: new Date().toISOString() });
+    await saveBlocklist(bl);
+    await logActivity("url_blocked", "Blocklist", { loc: urlObj.loc });
+  }
+}
+
+async function unblockFolder(folderId) {
+  const bl = getBlocklist();
+  bl.folders = bl.folders.filter((f) => f.id !== folderId);
+  await saveBlocklist(bl);
+  if (cloudState.dpgConnected) {
+    startDpgRealtimeSitemapSync({ dpgUid: cloudState.dpgUid, email: cloudState.dpgEmail });
+  }
+}
+
+async function unblockUrl(loc) {
+  const bl = getBlocklist();
+  bl.urls = bl.urls.filter((u) => norm(u.loc) !== norm(loc));
+  await saveBlocklist(bl);
+  if (cloudState.dpgConnected) {
+    startDpgRealtimeSitemapSync({ dpgUid: cloudState.dpgUid, email: cloudState.dpgEmail });
+  }
+}
+
+function isUrlInBlocklist(loc, title = "") {
+  const bl = getBlocklist();
+  return bl.urls.some((u) => norm(u.loc) === norm(loc) || (title && u.title && norm(u.title) === norm(title)));
+}
+
 async function logActivity(action, category = "System", meta = {}) {
   const entry = {
     id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1272,11 +1399,16 @@ async function logActivity(action, category = "System", meta = {}) {
 }
 
 /* =========================================================
-   10. Auth State Listener & Init
+   11. Auth State Listener & Init
    ========================================================= */
 onAuthStateChanged(anhAuth, async (user) => {
   if (user) {
     await hydrateFromAnhUser(user);
+    if (cloudState.anhProfile?.sitemap_generator_blocklist) {
+      saveLocalJson("sg_blocklist_v1", cloudState.anhProfile.sitemap_generator_blocklist);
+      await idbSet("sg_blocklist_v1", cloudState.anhProfile.sitemap_generator_blocklist);
+    }
+    await syncPendingPlanToCloud().catch(() => {});
     await logActivity("user_sign_in", "Auth", { method: "anh" });
   } else if (!dpgAuth.currentUser) {
     cloudState.anhUser = null;
@@ -1309,5 +1441,11 @@ window.SG_CLOUD = {
   submitManualPlanRequest,
   runUrlMonitorOverview,
   getCrawlVersions,
+  getBlocklist,
+  blockFolder,
+  blockUrl,
+  unblockFolder,
+  unblockUrl,
+  isUrlInBlocklist,
   logActivity
 };

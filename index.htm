@@ -345,30 +345,61 @@ textarea { min-height: 84px; resize: vertical; }
   border: 1px solid var(--border-subtle);
   padding: 14px;
   border-radius: 10px;
+  min-width: 0;
+  overflow: visible;
 }
 .stat-card {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px;
+  min-width: 0;
 }
 .stat-num { font-size: 24px; font-weight: 800; color: var(--text-strong); line-height: 1.2; }
+
+.text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  display: block;
+}
 
 .folder-item, .url-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--panel);
   margin-bottom: 8px;
+  min-width: 0;
 }
-.url-row .left { flex: 1; display: flex; gap: 10px; align-items: center; min-width: 0; overflow: hidden; }
+.folder-item > div:first-child { min-width: 0; flex: 1; }
+.folder-menu-wrap { position: relative; flex-shrink: 0; }
+.folder-menu-pop {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  z-index: 60;
+  min-width: 165px;
+  display: none;
+}
+.folder-menu-pop.open { display: grid; gap: 4px; }
+.folder-menu-pop .btn { justify-content: flex-start; width: 100%; font-size: 12.5px; padding: 7px 10px; }
+
+.url-row .left { flex: 1; display: flex; gap: 8px; align-items: center; min-width: 0; overflow: hidden; }
 .url-row .left > div { min-width: 0; flex: 1; }
 .url-row .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.url-row .toolbar { flex-shrink: 0; }
+.url-row .toolbar { flex-shrink: 0; gap: 5px; }
 
 .logo-thumb {
   width: 36px;
@@ -383,7 +414,7 @@ textarea { min-height: 84px; resize: vertical; }
 .badge {
   background: var(--panel-elevated);
   color: var(--text);
-  border: 1px solid var(--border);
+  borde: 1px solid var(--border);
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -510,7 +541,7 @@ textarea { min-height: 84px; resize: vertical; }
   gap: 9px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--card-bg);
+  bacckground: var(--card-bg);
   border: 1px solid var(--border-subtle);
   cursor: pointer;
 }
@@ -551,6 +582,9 @@ textarea { min-height: 84px; resize: vertical; }
 
 @media (max-width: 768px) {
   .subtitle { display: none; }
+  .url-title, .folder-title, .sm-title { font-size: 13px !important; }
+  .url-loc, .sm-loc { font-size: 11.5px !important; }
+  .url-row .btn.icon-btn { padding: 6px 7px; min-width: 30px; font-size: 12px; }
 }
 </style>
 </head>
@@ -588,6 +622,8 @@ textarea { min-height: 84px; resize: vertical; }
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <div style="display:flex;align-items:center;gap:8px">
+          <div style="font-weight:700;color:var(--text-strong):10px">
+        <div style="display:flex;align-items:center;gap:8px">
           <div style="font-weight:700;color:var(--text-strong)">Navigation</div>
           <span class="badge" id="platformBadge">Desktop</span>
         </div>
@@ -601,6 +637,7 @@ textarea { min-height: 84px; resize: vertical; }
         <div class="tab" data-route="sitemap" role="tab"><i class="bi bi-file-earmark-code icon"></i> Sitemap Generator</div>
         <div class="tab" data-route="meta" role="tab"><i class="bi bi-tags icon"></i> SEO &amp; Meta Manager</div>
         <div class="tab" data-route="authenticator" role="tab"><i class="bi bi-shield-check icon"></i> Authenticator App</div>
+        <div class="tab" data-route="blocklist" role="tab"><i class="bi bi-slash-circle icon"></i> Blocklist</div>
         <div class="tab" data-route="plans" role="tab" id="upgradePlansTab" style="display:none"><i class="bi bi-gem icon"></i> Upgrade Plans</div>
         <div class="tab" data-route="dev" role="tab"><i class="bi bi-tools icon"></i> Developer Tools</div>
         <div class="tab" data-route="quick-actions" role="tab"><i class="bi bi-lightning-charge icon"></i> Quick Action</div>
@@ -768,8 +805,7 @@ textarea { min-height: 84px; resize: vertical; }
       return new Promise((resolve) => {
         const backdrop = document.getElementById('sgDialogModal');
         const titleEl = document.getElementById('sgDialogTitle');
-        const bodyEl = document.getElementById('sgDialogBody');
-        const inputWrap = document.getElementById('sgDialogInputWrap');
+   
         const inputEl = document.getElementById('sgDialogInput');
         const okBtn = document.getElementById('sgDialogOk');
         const cancelBtn = document.getElementById('sgDialogCancel');
@@ -855,6 +891,12 @@ textarea { min-height: 84px; resize: vertical; }
       }
       parsed.folders = Array.isArray(parsed.folders) ? parsed.folders : [];
       parsed.meta = parsed.meta || DEFAULT_DB.meta;
+      parsed.settings = parsed.settings || DEFAULT_DB.settings;
+      return parsed;
+    }
+
+    function saveDB(db){
+   LT_DB.meta;
       parsed.settings = parsed.settings || DEFAULT_DB.settings;
       return parsed;
     }
@@ -1113,7 +1155,7 @@ textarea { min-height: 84px; resize: vertical; }
       platformBadge: document.getElementById('platformBadge')
     };
 
-    const ROUTES = ['dashboard','folders','urls','sitemap','meta','authenticator','plans','dev','quick-actions'];
+    const ROUTES = ['dashboard','folders','urls','sitemap','meta','authenticator','blocklist','plans','dev','quick-actions'];
     let currentRoute = 'dashboard';
 
     function closeMobileSidebar(){
@@ -1262,6 +1304,7 @@ textarea { min-height: 84px; resize: vertical; }
         case 'sitemap': renderSitemap(); break;
         case 'meta': renderMetaManager(); break;
         case 'authenticator': renderAuthenticatorApp(); break;
+        case 'blocklist': renderBlocklist(); break;
         case 'plans': renderUpgradePlans(); break;
         case 'dev': renderDevTools(); break;
         case 'quick-actions':
@@ -1270,6 +1313,59 @@ textarea { min-height: 84px; resize: vertical; }
           break;
         default: renderDashboard();
       }
+    }
+
+    /* -------------------------
+       Blocklist View
+       ------------------------- */
+    function renderBlocklist(){
+      const bl = window.SG_CLOUD ? window.SG_CLOUD.getBlocklist() : { folders: [], urls: [] };
+      dom.view.innerHTML = `
+        <div class="section-title">
+          <strong>Blocklist</strong>
+          <span class="small">Blocked Folders &amp; URLs will not auto-fetch from DPGNotes on Sign In or refresh</span>
+        </div>
+        <div class="grid columns-2">
+          <div class="list">
+            <strong style="display:block;margin-bottom:8px">Blocked Folders (${bl.folders.length})</strong>
+            ${bl.folders.length ? bl.folders.map(f => `
+              <div class="folder-item">
+                <div>
+                  <div class="folder-title text-ellipsis" style="font-weight:600;color:var(--text-strong)">${escapeHtml(f.name || f.id)}</div>
+                  <div class="small text-ellipsis">ID: ${escapeHtml(f.id)}</div>
+                </div>
+                <button class="btn success" data-unblock-folder="${escapeAttr(f.id)}" style="padding:6px 10px;font-size:12px">Unblock</button>
+              </div>
+            `).join('') : '<div class="small">No blocked folders.</div>'}
+          </div>
+          <div class="list">
+            <strong style="display:block;margin-bottom:8px">Blocked URLs / Titles (${bl.urls.length})</strong>
+            ${bl.urls.length ? bl.urls.map(u => `
+              <div class="url-row">
+                <div class="left"><div>
+                  <div class="url-title text-ellipsis" style="font-weight:600;color:var(--text-strong)">${escapeHtml(u.title || u.loc)}</div>
+                  <div class="url-loc small text-ellipsis">${escapeHtml(u.loc)}</div>
+                </div></div>
+                <button class="btn success" data-unblock-url="${escapeAttr(u.loc)}" style="padding:6px 10px;font-size:12px">Unblock</button>
+              </div>
+            `).join('') : '<div class="small">No blocked URLs.</div>'}
+          </div>
+        </div>
+      `;
+      dom.view.querySelectorAll('[data-unblock-folder]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          await window.SG_CLOUD.unblockFolder(btn.dataset.unblockFolder);
+          showToast('Folder unblocked', 'success');
+          renderBlocklist();
+        });
+      });
+      dom.view.querySelectorAll('[data-unblock-url]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          await window.SG_CLOUD.unblockUrl(btn.dataset.unblockUrl);
+          showToast('URL unblocked', 'success');
+          renderBlocklist();
+        });
+      });
     }
 
     /* -------------------------
@@ -1626,15 +1722,19 @@ textarea { min-height: 84px; resize: vertical; }
       if(!currentDB.folders.length) html.push('<div class="small">No folders yet. Add one or connect DPGNotes for live academic folders.</div>');
       else{
         currentDB.folders.forEach(f=>{
+          const isDpg = !!f.isRealtimeSync;
           html.push(`<div class="folder-item" data-id="${f.id}">
             <div>
-              <div style="font-weight:600;color:var(--text-strong)">${escapeHtml(f.name)} ${f.isRealtimeSync ? '<span class="badge ok">Live DPGNotes</span>' : ''}</div>
-              <div class="small">${f.urls.length} URLs</div>
+              <div class="folder-title text-ellipsis" style="font-weight:600;color:var(--text-strong)">${escapeHtml(f.name)}</div>
+              <div class="small">${f.urls.length} URLs ${isDpg ? '<span class="badge ok" style="margin-left:4px">Live DPGNotes</span>' : ''}</div>
             </div>
-            <div class="toolbar">
-              <button class="btn icon-btn" data-act="open" title="Open URLs"><i class="bi bi-box-arrow-up-right"></i></button>
-              <button class="btn icon-btn" data-act="rename" title="Rename"><i class="bi bi-pencil"></i></button>
-              <button class="btn icon-btn danger" data-act="delete" title="Delete"><i class="bi bi-trash"></i></button>
+            <div class="folder-menu-wrap">
+              <button class="btn icon-btn" data-act="menu" title="Folder Actions" aria-label="Folder Actions"><i class="bi bi-three-dots-vertical"></i></button>
+              <div class="folder-menu-pop">
+                <button class="btn" data-act="open"><i class="bi bi-box-arrow-up-right"></i> Open URLs</button>
+                ${isDpg ? '' : '<button class="btn" data-act="rename"><i class="bi bi-pencil"></i> Rename</button>'}
+                <button class="btn danger" data-act="delete"><i class="bi bi-trash"></i> Delete (Block)</button>
+              </div>
             </div>
           </div>`);
         });
@@ -1648,16 +1748,31 @@ textarea { min-height: 84px; resize: vertical; }
       });
       Array.from(dom.view.querySelectorAll('.folder-item')).forEach(el=>{
         const id = el.dataset.id;
+        const pop = el.querySelector('.folder-menu-pop');
+        el.querySelector('[data-act="menu"]').addEventListener('click', (e)=>{
+          e.stopPropagation();
+          dom.view.querySelectorAll('.folder-menu-pop.open').forEach(p => { if(p !== pop) p.classList.remove('open'); });
+          pop.classList.toggle('open');
+        });
         el.querySelector('[data-act="open"]').addEventListener('click', ()=> renderFolderInUrlPanel(id));
-        el.querySelector('[data-act="rename"]').addEventListener('click', async ()=>{
+        el.querySelector('[data-act="rename"]')?.addEventListener('click', async ()=>{
+          pop.classList.remove('open');
           const n = await SG_MODAL.prompt('Rename Folder', 'Enter new folder name:', findFolder(id).name);
           if(n) renameFolder(id, n);
         });
         el.querySelector('[data-act="delete"]').addEventListener('click', async ()=>{
-          const ok = await SG_MODAL.confirm('Delete Folder', 'Delete this folder and all its URLs?', 'Delete');
-          if(ok) deleteFolder(id);
+          pop.classList.remove('open');
+          const f = findFolder(id);
+          const ok = await SG_MODAL.confirm('Move Folder to Blocklist', `Delete "${f?.name}" and add it to Blocklist so it will not auto-fetch again?`, 'Delete & Block');
+          if(ok){
+            if(window.SG_CLOUD?.blockFolder && f) await window.SG_CLOUD.blockFolder(f.id, f.name);
+            deleteFolder(id);
+          }
         });
       });
+      document.addEventListener('click', () => {
+        dom.view.querySelectorAll('.folder-menu-pop.open').forEach(p => p.classList.remove('open'));
+      }, { once: true });
     }
 
     function renderFolderInUrlPanel(folderId){
@@ -1671,7 +1786,7 @@ textarea { min-height: 84px; resize: vertical; }
     function renderUrlManager(preselectFolderId){
       dom.view.innerHTML = `
         <div class="section-title"><strong>URL Manager</strong><span class="small">Add, edit, visit, and manage URLs</span></div>
-        <div class="grid columns-2" style="grid-template-columns:1.35fr 1fr">
+        <div class="grid" style="grid-template-columns:1fr;gap:14px">
           <div class="list">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
               <strong>URLs</strong>
@@ -1682,7 +1797,7 @@ textarea { min-height: 84px; resize: vertical; }
             </div>
             <div id="urlListContainer"></div>
           </div>
-          <div class="list">
+          <div class="list" id="urlEditorCard">
             <strong>URL Editor</strong>
             <div id="urlEditorPanel" class="small" style="margin-top:8px">Select a URL to edit or click "New URL".</div>
           </div>
@@ -1704,7 +1819,7 @@ textarea { min-height: 84px; resize: vertical; }
       foldersToShow.forEach(f=>{
         const h = document.createElement('div');
         h.style.marginBottom = '12px';
-        h.innerHTML = `<div style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center"><strong>${escapeHtml(f.name)}</strong><span class="small">${f.urls.length} URLs</span></div>`;
+        h.innerHTML = `<div style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center"><strong class="text-ellipsis">${escapeHtml(f.name)}</strong><span class="small" style="flex-shrink:0">${f.urls.length} URLs</span></div>`;
         if(!f.urls.length){
           h.innerHTML += '<div class="small">No URLs in this folder.</div>';
         } else {
@@ -1712,19 +1827,20 @@ textarea { min-height: 84px; resize: vertical; }
             const row = document.createElement('div');
             row.className = 'url-row';
             const destUrl = sanitizeUrl(u.loc) || '#';
+            const isDpg = !!f.isRealtimeSync;
             row.innerHTML = `
               <div class="left">
                 <input type="checkbox" class="select-url" data-folder="${f.id}" data-url="${u.id}" aria-label="Select URL">
                 <div>
-                  <div style="font-weight:600;color:var(--text-strong)">${escapeHtml(u.title || u.loc)}</div>
-                  <div class="small">${escapeHtml(u.loc)}</div>
+                  <div class="url-title text-ellipsis" style="font-weight:600;color:var(--text-strong)">${escapeHtml(u.title || u.loc)}</div>
+                  <div class="url-loc small text-ellipsis">${escapeHtml(u.loc)}</div>
                 </div>
               </div>
               <div class="toolbar">
                 <a class="btn icon-btn" href="${destUrl}" target="_blank" rel="noopener noreferrer" title="Visit Destination URL"><i class="bi bi-box-arrow-up-right"></i></a>
-                <button class="btn icon-btn" data-act="monitor" data-folder="${f.id}" data-url="${u.id}" title="Monitor URL &amp; Content Diff (AI URL Analyzer)"><i class="bi bi-activity"></i></button>
-                <button class="btn icon-btn" data-act="edit" data-folder="${f.id}" data-url="${u.id}" title="Edit"><i class="bi bi-pencil"></i></button>
-                <button class="btn icon-btn danger" data-act="delete" data-folder="${f.id}" data-url="${u.id}" title="Delete"><i class="bi bi-trash"></i></button>
+                <button class="btn icon-btn" data-act="monitor" data-folder="${f.id}" data-url="${u.id}" title="Monitor URL &amp; Content Diff"><i class="bi bi-activity"></i></button>
+                ${isDpg ? '' : `<button class="btn icon-btn" data-act="edit" data-folder="${f.id}" data-url="${u.id}" title="Edit"><i class="bi bi-pencil"></i></button>`}
+                <button class="btn icon-btn danger" data-act="delete" data-folder="${f.id}" data-url="${u.id}" title="Delete &amp; Block"><i class="bi bi-trash"></i></button>
               </div>`;
             h.appendChild(row);
           });
@@ -1749,8 +1865,13 @@ textarea { min-height: 84px; resize: vertical; }
         });
         if(act==='edit') btn.addEventListener('click', ()=> openUrlEditor({folderId:btn.dataset.folder, urlId:btn.dataset.url}));
         if(act==='delete') btn.addEventListener('click', async ()=> {
-          const ok = await SG_MODAL.confirm('Delete URL', 'Remove this URL from the folder?', 'Delete');
-          if(ok) deleteUrl(btn.dataset.folder, btn.dataset.url);
+          const f = findFolder(btn.dataset.folder);
+          const u = f?.urls.find(x=>x.id===btn.dataset.url);
+          const ok = await SG_MODAL.confirm('Move URL to Blocklist', `Remove "${u?.title || u?.loc}" and add it to Blocklist so it will not auto-fetch again?`, 'Delete & Block');
+          if(ok){
+            if(window.SG_CLOUD?.blockUrl && u) await window.SG_CLOUD.blockUrl(u);
+            deleteUrl(btn.dataset.folder, btn.dataset.url);
+          }
         });
       });
       Array.from(container.querySelectorAll('.select-url')).forEach(cb=>{
@@ -1793,7 +1914,9 @@ textarea { min-height: 84px; resize: vertical; }
         </div>
       `;
       panel.querySelector('#editorChangefreq').value = r.changefreq || '';
-      panel.querySelector('#saveUrlBtn').addEventListener('click', ()=>{
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      panel.querySelector('#saveUrlBtn').addEventListener('click', async ()=>{
         const updated = {
           loc: panel.querySelector('#editorLoc').value.trim(),
           title: panel.querySelector('#editorTitle').value.trim(),
@@ -1803,6 +1926,11 @@ textarea { min-height: 84px; resize: vertical; }
           priority: panel.querySelector('#editorPriority').value.trim()
         };
         const targetFolderId = panel.querySelector('#editorFolder').value;
+        if(!urlId && window.SG_CLOUD?.isUrlInBlocklist?.(updated.loc, updated.title)){
+          const allowUnblock = await SG_MODAL.confirm('URL is in Blocklist', `"${updated.loc}" is currently in your Blocklist. Remove it from Blocklist and add it?`, 'Unblock & Add');
+          if(!allowUnblock) return;
+          await window.SG_CLOUD.unblockUrl(updated.loc);
+        }
         if(urlId){ if(editUrl(folder.id, urlId, updated)) showToast('URL updated','success'); }
         else { if(addUrlToFolder(targetFolderId, updated)) showToast('URL added','success'); }
       });
@@ -1822,7 +1950,7 @@ textarea { min-height: 84px; resize: vertical; }
             <button class="btn" id="robotsGenBtn" title="Create robots.txt"><i class="bi bi-file-earmark-text"></i> robots.txt</button>
           </div>
         </div>
-        <div class="grid columns-2" style="grid-template-columns:1.1fr 1fr">
+        <div class="grid" style="grid-template-columns:1fr;gap:14px">
           <div class="list">
             <div class="toolbar" style="margin-bottom:10px">
               <button class="btn" id="selectAllBtn">Select All</button>
@@ -1830,10 +1958,10 @@ textarea { min-height: 84px; resize: vertical; }
               <button class="btn primary" id="buildAllBtn">Build sitemap.xml</button>
               <button class="btn" id="buildIndexBtn">Build Index</button>
             </div>
-            <div id="sitemapList" style="max-height:420px;overflow:auto"></div>
+            <div id="sitemapList" style="max-height:360px;overflow-y:auto;overflow-x:hidden"></div>
           </div>
           <div class="list">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
               <strong>XML Preview</strong>
               <div class="toolbar">
                 <button class="btn primary" id="downloadSitemapBtn" title="Download sitemap.xml"><i class="bi bi-download"></i> Download</button>
@@ -1848,12 +1976,12 @@ textarea { min-height: 84px; resize: vertical; }
       currentDB.folders.forEach(f=>{
         const s = document.createElement('div');
         s.style.marginBottom = '10px';
-        s.innerHTML = `<div style="font-weight:600;margin-bottom:4px;color:var(--text-strong)">${escapeHtml(f.name)} <span class="small">(${f.urls.length})</span></div>`;
+        s.innerHTML = `<div class="folder-title text-ellipsis" style="font-weight:600;margin-bottom:4px;color:var(--text-strong)">${escapeHtml(f.name)} <span class="small">(${f.urls.length})</span></div>`;
         f.urls.slice(0, 150).forEach(u=>{
           const row = document.createElement('label');
-          row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px solid var(--border-subtle);cursor:pointer';
-          row.innerHTML = `<input type="checkbox" class="sitemap-select" data-folder="${f.id}" data-url="${u.id}" checked>
-            <div style="min-width:0"><div style="font-weight:600;font-size:13px">${escapeHtml(u.title||u.loc)}</div><div class="small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(u.loc)}</div></div>`;
+          row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px solid var(--border-subtle);cursor:pointer;min-width:0';
+          row.innerHTML = `<input type="checkbox" class="sitemap-select" data-folder="${f.id}" data-url="${u.id}" checked style="flex-shrink:0">
+            <div style="min-width:0;flex:1;overflow:hidden"><div class="sm-title text-ellipsis" style="font-weight:600;font-size:13px">${escapeHtml(u.title||u.loc)}</div><div class="sm-loc small text-ellipsis">${escapeHtml(u.loc)}</div></div>`;
           s.appendChild(row);
         });
         list.appendChild(s);
@@ -1864,9 +1992,7 @@ textarea { min-height: 84px; resize: vertical; }
       dom.view.querySelector('#buildAllBtn').addEventListener('click', ()=> {
         const selected = gatherSelectedUrls();
         if(!selected.length){ showToast('No URLs selected','warn'); return; }
-        const xml = SITEMAP.buildSitemap(selected);
-        dom.view.querySelector('#xmlPreview').textContent = xml;
-        currentDB._lastGenerated = {type:'sitemap',ts:Date.now(),xml};
+        const xml = SITpe:'sitemap',ts:Date.now(),xml};
         autosave();
         showToast('Sitemap generated ('+selected.length+' URLs)','success');
       });
@@ -2297,6 +2423,14 @@ textarea { min-height: 84px; resize: vertical; }
     };
     window.SITEMAP_APP = api;
     setTimeout(init, 30);
+    return api;
+  })();
+})(window, document);
+</script>
+<script src="./pwa.js" defer></script>
+</body>
+</html>
+etTimeout(init, 30);
     return api;
   })();
 })(window, document);
