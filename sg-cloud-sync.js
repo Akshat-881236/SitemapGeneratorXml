@@ -1215,7 +1215,11 @@ async function purchasePlanWithDpgCoins(planId) {
 
   const now = Date.now();
   const expiresAt = now + 30 * 24 * 60 * 60 * 1000;
+  const logCutoffMs = now - 45 * 24 * 60 * 60 * 1000;
   const newBalance = currentCoins - plan.coinCost;
+  const buyerEmail = cloudState.sgProfile?.email || uData.email || cloudState.anhUser?.email || "";
+  const buyerName = cloudState.sgProfile?.username || uData.name || "Contributor";
+  const adminTreasuryEmail = "its.akshatnetworkhub23@gmail.com";
 
   // 1) Deduct coins on DPGNotes user
   await updateDoc(userRef, {
@@ -1239,29 +1243,128 @@ async function purchasePlanWithDpgCoins(planId) {
   await idbSet("sg_active_plan_v1", activePlan);
   if (cloudState.anhProfile) cloudState.anhProfile.sitemap_generator_plan = activePlan;
 
-  // 3) Best-effort Firestore writes (will auto-retry on next page load if Firestore quota exceeded)
+  // 3) Record Coin Deduction History in DPGNotes Manage DPGCoins ledger (users/{uid}/coins_transactions)
+  //    & top-level coin_transactions, plus auto-prune entries older than 45 days.
   const txId = `sg_deduct_${now}_${Math.random().toString(36).slice(2, 7)}`;
+  const particulars = `SitemapGeneratorXml ${plan.name} Upgrade`;
+  try {
+    await setDoc(doc(dpgDb, "users", cloudState.dpgUid, "coins_transactions", txId), {
+      id: txId,
+      uid: cloudState.dpgUid,
+      type: "debit",
+      amount: plan.coinCost,
+      previousBalance: currentCoins,
+      currentBalance: newBalance,
+      particulars,
+      reason: `${particulars} (-${plan.coinCost.toLocaleString()} DPGCoins)`,
+      source: "sitemap_generator_plan_upgrade",
+      product: "sitemap_generator",
+      planId: plan.id,
+      sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+      treasuryEmail: adminTreasuryEmail,
+      timestamp: serverTimestamp(),
+      createdAtMs: now,
+      expiresAtMs: now + 45 * 24 * 60 * 60 * 1000,
+      createdAt: new Date().toISOString()
+    });
+
+    // Auto-delete expired SitemapGeneratorXml coin transaction logs older than 45 days
+    const oldTxSnap = await getDocs(query(
+      collection(dpgDb, "users", cloudState.dpgUid, "coins_transactions"),
+      where("product", "==", "sitemap_generator"),
+      limit(50)
+    ));
+    for (const oldDoc of oldTxSnap.docs) {
+      const d = oldDoc.data() || {};
+      const createdMs = Number(d.createdAtMs || 0);
+      if (createdMs && createdMs < logCutoffMs) {
+        await deleteDoc(oldDoc.ref).catch(() => {});
+      }
+    }
+  } catch (_) {}
+
   try {
     await setDoc(doc(dpgDb, "coin_transactions", txId), {
       id: txId,
       uid: cloudState.dpgUid,
-      userEmail: cloudState.sgProfile?.email || uData.email || "",
-      userName: cloudState.sgProfile?.username || uData.name || "Contributor",
+      userEmail: buyerEmail,
+      userName: buyerName,
       type: "deduction",
       amount: -plan.coinCost,
       coinsDeducted: plan.coinCost,
+      previousBalance: currentCoins,
       balanceAfter: newBalance,
-      reason: `SitemapGeneratorXml ${plan.name} Upgrade (-${plan.coinCost.toLocaleString()} DPGCoins)`,
+      currentBalance: newBalance,
+      particulars,
+      reason: `${particulars} (-${plan.coinCost.toLocaleString()} DPGCoins)`,
       product: "sitemap_generator",
       planId: plan.id,
       sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+      treasuryEmail: adminTreasuryEmail,
       createdAtMs: now,
+      expiresAtMs: now + 45 * 24 * 60 * 60 * 1000,
       createdAt: new Date().toISOString()
     });
   } catch (_) {}
 
+  // 4) Credit all deducted DPGCoins to Admin Treasury (DPGNotes account: its.akshatnetworkhub23@gmail.com)
+  try {
+    const adminSnap = await getDocs(query(
+      collection(dpgDb, "users"),
+      where("email", "==", adminTreasuryEmail),
+      limit(1)
+    ));
+    if (!adminSnap.empty) {
+      const adminDoc = adminSnap.docs[0];
+      const adminData = adminDoc.data() || {};
+      const adminPrevBal = Number(adminData.dpgCoins ?? adminData.coins ?? 0);
+      const adminNewBal = adminPrevBal + plan.coinCost;
+      if (adminDoc.id !== cloudState.dpgUid) {
+        await updateDoc(doc(dpgDb, "users", adminDoc.id), {
+          dpgCoins: increment(plan.coinCost),
+          coins: increment(plan.coinCost),
+          coinsLastUpdated: serverTimestamp(),
+          updatedAt: new Date().toISOString()
+        });
+      }
+      const treasuryTxId = `sg_treasury_${now}_${Math.random().toString(36).slice(2, 7)}`;
+      await setDoc(doc(dpgDb, "users", adminDoc.id, "coins_transactions", treasuryTxId), {
+        id: treasuryTxId,
+        uid: adminDoc.id,
+        type: "credit",
+        amount: plan.coinCost,
+        previousBalance: adminPrevBal,
+        currentBalance: adminNewBal,
+        particulars: `Admin Treasury: SitemapGeneratorXml ${plan.name} (${buyerEmail || cloudState.dpgUid})`,
+        reason: `SitemapGeneratorXml ${plan.name} Payment from ${buyerEmail || cloudState.dpgUid} (+${plan.coinCost.toLocaleString()} DPGCoins)`,
+        source: "sitemap_generator_treasury_credit",
+        product: "sitemap_generator",
+        planId: plan.id,
+        fromUid: cloudState.dpgUid,
+        fromEmail: buyerEmail,
+        sgUniqueId: cloudState.sgProfile?.uniqueId || "",
+        treasuryEmail: adminTreasuryEmail,
+        timestamp: serverTimestamp(),
+        createdAtMs: now,
+        expiresAtMs: now + 45 * 24 * 60 * 60 * 1000,
+        createdAt: new Date().toISOString()
+      });
+    }
+  } catch (_) {}
+
   await syncPendingPlanToCloud().catch(() => {});
-  await logActivity("plan_upgraded_dpgcoins", "Plans", { planId: plan.id, coinCost: plan.coinCost }).catch(() => {});
+  await logActivity("coin_deduction", "DPGCoins", {
+    txId,
+    type: "debit",
+    amount: plan.coinCost,
+    previousBalance: currentCoins,
+    currentBalance: newBalance,
+    planId: plan.id,
+    planName: plan.name,
+    treasuryEmail: adminTreasuryEmail,
+    particulars
+  }).catch(() => {});
+  await logActivity("plan_upgraded_dpgcoins", "Plans", { planId: plan.id, coinCost: plan.coinCost, treasuryEmail: adminTreasuryEmail }).catch(() => {});
   notifyUI();
   return activePlan;
 }
